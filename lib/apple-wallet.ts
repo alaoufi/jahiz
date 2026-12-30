@@ -4,7 +4,7 @@ import { zipSync } from 'fflate'
 import { q } from './db'
 import { appUrl } from './env'
 import { adminKey } from './keys'
-import { HEAD } from './google-wallet'
+import { head } from './google-wallet'
 import { getCard, getLogo, latestOrder } from './store'
 
 // شهادة أبل الوسيطة (Apple WWDR G4، عامة، صالحة حتى 2030-12-10). تُرفق مع كل توقيع.
@@ -65,7 +65,7 @@ async function passJson(cardId: string) {
     storeCard: {
       // مختصرة مثل بطاقة قوقل: الحالة كبيرة، ورقم الطلب فوقها
       primaryFields: [{ key: 'status', label: current ? `طلب رقم ${current.label}` : 'رِنّ',
-        value: current ? HEAD[current.status] : 'لا يوجد طلب حالي', changeMessage: `${card.shop_name}: %@` }],
+        value: current ? head(current.status, card) : 'لا يوجد طلب حالي', changeMessage: `${card.shop_name}: %@` }],
       backFields: [
         ...(current?.status === 'picked_up' ? [{ key: 'rate', label: 'قيّم طلبك (اختياري)', value: `${appUrl()}/o/${current.token}` }] : []),
         { key: 'how', label: 'الرمز', value: 'اعرض الرمز للكاشير ليُربط طلبك القادم بهذه البطاقة.' },

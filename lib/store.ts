@@ -16,7 +16,7 @@ export type BoardOrder = {
 }
 export type CustomerOrder = {
   id: string; number: number; label: string; token: string; status: Status; card_id: string | null; remind_count: number
-  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number
+  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number; ready_text: string | null
 }
 export type Card = {
   id: string; shop_id: string; token: string; stamps: number; google_saved: number; stamps_since: number | null
@@ -196,7 +196,8 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
-       s.name as shop_name, s.stamp_goal, s.loyalty, s.reward, s.loyalty_days, s.logo is not null as has_logo, s.timezone, s.day_start_hour
+       s.name as shop_name, s.stamp_goal, s.loyalty, s.reward, s.loyalty_days, s.logo is not null as has_logo, s.timezone, s.day_start_hour,
+       (select ready_text from categories where id = s.category_id) as ready_text
      from orders o join shops s on s.id = o.shop_id where ${where}`, [value])
   if (!row) return null
   const { business_day, timezone, day_start_hour, ...order } = row
@@ -229,17 +230,24 @@ export async function cardForDevice(shopId: string, deviceId: string) {
 }
 
 export async function getCard(id: string) {
-  return (await q<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null; has_logo: number; logo_v: number }>(
+  return (await q<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null; has_logo: number; logo_v: number; ready_text: string | null }>(
     `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, c.stamps_since, s.name as shop_name, s.stamp_goal, s.lat, s.lng, s.welcome,
-       s.logo is not null as has_logo, length(s.logo) as logo_v
+       s.logo is not null as has_logo, length(s.logo) as logo_v,
+       (select ready_text from categories where id = s.category_id) as ready_text
      from cards c join shops s on s.id = c.shop_id where c.id = ?1`, [id]))[0] ?? null
 }
 
 /** تصنيف الأنشطة: تديره الإدارة، ويختار منه كل محل نشاطه */
-export const listCategories = () => q<{ id: string; name: string }>('select id, name from categories order by sort, name')
-export async function addCategory(name: string) {
-  return (await q(`insert into categories (id, name, sort) values (?1, ?2, (select coalesce(max(sort), 0) + 1 from categories))
-    on conflict (name) do nothing returning id`, [crypto.randomUUID(), name])).length > 0
+export const listCategories = () => q<{ id: string; name: string; ready_text: string | null }>(
+  'select id, name, ready_text from categories order by sort, name')
+/** ready_text: عبارة الجاهزية لهذا النشاط، مثل «تفضل، جاء دورك». فارغة تعني «طلبك جاهز» */
+export async function addCategory(name: string, readyText: string | null = null) {
+  return (await q(`insert into categories (id, name, ready_text, sort)
+    values (?1, ?2, ?3, (select coalesce(max(sort), 0) + 1 from categories))
+    on conflict (name) do nothing returning id`, [crypto.randomUUID(), name, readyText])).length > 0
+}
+export async function setReadyText(id: string, readyText: string | null) {
+  await q('update categories set ready_text = ?2 where id = ?1', [id, readyText])
 }
 export async function removeCategory(id: string) {
   await batch([[`update shops set category_id = null where category_id = ?1`, [id]], [`delete from categories where id = ?1`, [id]]])

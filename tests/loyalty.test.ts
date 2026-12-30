@@ -66,3 +66,21 @@ test('الأنشطة والشعار واسم المحل', async () => {
   await s.removeCategory(cat.id)
   expect((await s.getShop('ly'))!.category_id).toBeNull()
 })
+
+test('عبارة الجاهزية حسب النشاط', async () => {
+  Object.assign(process.env, { APP_URL: 'https://example.test', GOOGLE_WALLET_ISSUER_ID: '123' })
+  const { statusText } = await import('../lib/message')
+  const { googleObject } = await import('../lib/google-wallet')
+  await s.addCategory('حلاق', 'تفضل، جاء دورك')
+  const cat = (await s.listCategories()).find((c) => c.name === 'حلاق')!
+  await q(`insert into shops (id, slug, name, password_hash) values ('br', 'br', 'صالون', 'x')`)
+  await s.setProfile('br', { name: 'صالون', category: cat.id })
+  const o = await s.createOrder((await s.getShop('br'))!, Date.now(), 'B3')
+  const order = (await s.getOrder(o.token))!
+  const card = await s.claim(order, 'd3')
+  await s.act('br', order.id, 'ready')
+  expect(statusText((await s.getOrder(o.token))!)).toBe('تفضل، جاء دورك (رقم B3)')
+  expect((await googleObject(card.id)).header.defaultValue.value).toBe('تفضل، جاء دورك ✅')
+  await s.setReadyText(cat.id, null)
+  expect(statusText((await s.getOrder(o.token))!)).toBe('طلبك جاهز (رقم B3)')
+})

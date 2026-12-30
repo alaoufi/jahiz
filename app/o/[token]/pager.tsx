@@ -62,7 +62,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
 
   useEffect(() => {
     if (o.status === 'ready' && o.reminds > heard.current) { heard.current = o.reminds; chime() }
-    document.title = o.status === 'ready' ? `✅ ${o.number} جاهز` : `طلب ${o.number}`
+    document.title = o.status === 'ready' ? `✅ ${o.readyText}` : `طلب ${o.number}`
   }, [o.status, o.reminds, o.number, chime])
 
   async function arm() {
@@ -86,7 +86,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
   }
 
   const title = {
-    preparing: 'قيد التحضير', ready: 'طلبك جاهز', picked_up: 'تم الاستلام، بالعافية',
+    preparing: 'قيد التحضير', ready: o.readyText, picked_up: 'تم الاستلام، بالعافية',
     cancelled: 'أُلغي هذا الطلب', expired: 'انتهى هذا الطلب',
   }[o.status]
 

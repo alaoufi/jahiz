@@ -1,6 +1,7 @@
 import { createSign } from 'node:crypto'
 import { q } from './db'
 import { appUrl } from './env'
+import { readyText } from './message'
 import { getCard, getRating, latestOrder } from './store'
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1'
@@ -48,9 +49,9 @@ const text = (value: string) => ({ defaultValue: { language: 'ar', value } })
 const COLORS: Record<string, string> = { ready: '#0B8F4D', picked_up: '#4A5A56', cancelled: '#4A5A56' }
 
 /** الحالة هي الأهم، فتظهر كبيرة: «طلبك جاهز ✅» */
-export const HEAD: Record<string, string> = {
-  preparing: 'قيد التحضير', ready: 'طلبك جاهز ✅', picked_up: 'تم الاستلام', cancelled: 'أُلغي الطلب',
-}
+const HEADS: Record<string, string> = { preparing: 'قيد التحضير', picked_up: 'تم الاستلام', cancelled: 'أُلغي الطلب' }
+export const head = (status: string, card: { ready_text?: string | null }) =>
+  status === 'ready' ? `${readyText(card)} ✅` : HEADS[status]
 
 /** شكل البطاقة مختصر: اسم المحل، والحالة كبيرة، ورقم الطلب تحتها. بعد الاستلام رابط للتقييم الاختياري */
 export async function googleObject(cardId: string) {
@@ -65,7 +66,7 @@ export async function googleObject(cardId: string) {
       : { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رِنّ RINN') },
     cardTitle: text(card.shop_name),
     subheader: text(current ? `طلب رقم ${current.label}` : 'رِنّ'),
-    header: text(current ? HEAD[current.status] : 'لا يوجد طلب حالي'),
+    header: text(current ? head(current.status, card) : 'لا يوجد طلب حالي'),
     hexBackgroundColor: (current && COLORS[current.status]) ?? '#16302B',
     textModulesData: [],
     linksModuleData: { uris: rate ? [{ id: 'rate', uri: `${appUrl()}/o/${current!.token}`, description: 'قيّم طلبك (اختياري)' }] : [] },

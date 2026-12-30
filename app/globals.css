@@ -120,3 +120,5 @@ dialog::backdrop { background: rgb(22 48 43 / .72); }
 .logo-pick img, .logo-pick > span { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; background: #fff; display: grid; place-items: center; font-size: 34px; }
 .logo-pick .btn { width: auto; padding: 10px 14px; }
 .pager .brand { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; margin: 0 auto 6px; background: #fff; }
+.cats li span { flex: 1; }
+.cats li small { color: var(--soft); font-weight: 400; }

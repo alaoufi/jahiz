@@ -8,5 +8,6 @@ alter table shops add column category_id text;
 create table if not exists categories (
   id text primary key,
   name text not null unique check (length(name) between 1 and 40),
+  ready_text text check (ready_text is null or length(ready_text) between 1 and 40),
   sort integer not null default 0
 );
