@@ -135,7 +135,7 @@ export default function Board({ shop, initial }: Props) {
               <article key={o.id} className="ticket done" aria-label={`الطلب ${o.label} تم استلامه`}>
                 <div className="main">
                   <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
-                  <span className="wait">✓ تم الاستلام {minutes(o.picked_for ?? 0)}</span>
+                  <span className="wait">✓ تم الاستلام {minutes(o.picked_for ?? 0)}{o.stars ? ` · ${'★'.repeat(o.stars)}` : ''}</span>
                 </div>
               </article>
             ))}

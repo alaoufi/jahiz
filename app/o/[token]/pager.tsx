@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CustomerView } from '@/lib/customer'
-import { api } from '../../client'
+import { ApiError, api } from '../../client'
 
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
@@ -128,8 +128,41 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
           <p className="hint">{o.stamps >= o.goal ? 'اكتملت أختامك، اطلب مكافأتك من الكاشير.'
             : `أختامك ${o.stamps} من ${o.goal}. يُضاف ختم عند استلام كل طلب.`}</p>
         </>}
+        {o.status === 'picked_up' && o.mine && <Rate token={token} rated={o.rated} onDone={setO} />}
         {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}
       </div>
     </main>
+  )
+}
+
+/** تقييم اختياري بعد الاستلام: نجوم وملاحظة قصيرة، مرة واحدة لكل طلب */
+function Rate({ token, rated, onDone }: { token: string; rated: number | null; onDone: (v: CustomerView) => void }) {
+  const [stars, setStars] = useState(0)
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (rated) return <p className="rated" role="status">شكرًا لتقييمك {'★'.repeat(rated)}</p>
+  const send = async () => {
+    setBusy(true); setError('')
+    try { onDone(await api<CustomerView>(`/api/o/${token}/rate`, { stars, note })) }
+    catch (e) { setError(e instanceof ApiError ? e.message : 'تعذّر الإرسال، حاول مرة أخرى.') }
+    setBusy(false)
+  }
+  return (
+    <div className="rate">
+      <p>كيف كانت تجربتك؟ <small>(اختياري)</small></p>
+      <div className="stars" role="radiogroup" aria-label="التقييم">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} من 5`}
+            className={n <= stars ? 'on' : ''} onClick={() => setStars(n)}>★</button>
+        ))}
+      </div>
+      {stars > 0 && <>
+        <textarea value={note} maxLength={200} rows={2} onChange={(e) => setNote(e.target.value)}
+          placeholder="ملاحظة للمحل (اختياري)" aria-label="ملاحظة للمحل" />
+        <button className="btn go" disabled={busy} onClick={send}>إرسال التقييم</button>
+      </>}
+      {error && <p role="alert">{error}</p>}
+    </div>
   )
 }

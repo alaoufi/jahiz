@@ -10,7 +10,7 @@ export type Shop = {
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
   waited: number; ready_for: number | null; picked_for: number | null
-  linked: number; alerts: number; stamps: number | null
+  linked: number; alerts: number; stamps: number | null; stars?: number | null
 }
 export type CustomerOrder = {
   id: string; number: number; label: string; status: Status; card_id: string | null; remind_count: number
@@ -26,6 +26,24 @@ export function businessDay(shop: { timezone: string; day_start_hour: number }, 
     timeZone: shop.timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
   }).formatToParts(at).map((x) => [x.type, Number(x.value)]))
   return new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour - shop.day_start_hour)).toISOString().slice(0, 10)
+}
+
+/** جدول التقييم أُضيف لاحقًا: قبل تطبيق ملف الترحيل يُعامل كأنه فارغ */
+async function optional<T>(rows: Promise<T[]>): Promise<T[]> {
+  try { return await rows } catch (e) { if (/no such table/i.test(String(e))) return []; throw e }
+}
+
+export async function getRating(orderId: string) {
+  return (await optional(q<{ stars: number; note: string | null }>(
+    'select stars, note from ratings where order_id = ?1', [orderId])))[0] ?? null
+}
+
+/** تقييم واحد لكل طلب، وبعد الاستلام فقط */
+export async function rateOrder(orderId: string, stars: number, note: string | null, at = Date.now()) {
+  return (await q(
+    `insert into ratings (order_id, shop_id, stars, note, at)
+     select id, shop_id, ?2, ?3, ?4 from orders where id = ?1 and status = 'picked_up'
+     on conflict (order_id) do nothing returning order_id`, [orderId, stars, note, at])).length > 0
 }
 
 /** خانات الموقع أُضيفت لاحقًا: إن لم يُطبَّق ملف الترحيل بعد تعمل الصفحات دونها بدل أن تتعطل */
@@ -102,7 +120,15 @@ export async function listBoard(shop: Shop) {
         or (o.status = 'picked_up' and o.business_day = ?3))
       order by o.status = 'picked_up', o.business_day, o.number`, [shop.id, now, businessDay(shop, now)]],
   ])
-  return rows as BoardOrder[]
+  const orders = rows as BoardOrder[]
+  const done = orders.filter((o) => o.status === 'picked_up').map((o) => o.id)
+  if (done.length) {
+    const stars = new Map((await optional(q<{ order_id: string; stars: number }>(
+      `select order_id, stars from ratings where order_id in (${done.map((_, n) => `?${n + 1}`).join(',')})`, done)))
+      .map((r) => [r.order_id, r.stars]))
+    for (const o of orders) o.stars = stars.get(o.id) ?? null
+  }
+  return orders
 }
 
 export type Action = 'ready' | 'remind' | 'pickup' | 'cancel' | 'redeem'

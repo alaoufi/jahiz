@@ -98,3 +98,11 @@ dialog::backdrop { background: rgb(22 48 43 / .72); }
 .place p { color: var(--soft); }
 .place input { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; width: 100%; }
 .place a { color: var(--ink); font-weight: 600; }
+.pager .rate { display: grid; gap: 10px; background: #fff; border-radius: 18px; padding: 16px; }
+.pager .rate small { color: var(--soft); font-weight: 400; }
+.pager .stars { display: flex; justify-content: center; gap: 4px; direction: ltr; }
+.pager .stars button { background: none; border: 0; font-size: 38px; line-height: 1; padding: 4px; color: #c9d6d0; cursor: pointer; transition: transform .15s, color .15s; }
+.pager .stars button.on { color: #f2b01e; }
+.pager .stars button:active { transform: scale(1.2); }
+.pager .rate textarea { width: 100%; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: none; }
+.pager .rated { font-weight: 700; }
