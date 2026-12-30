@@ -16,7 +16,8 @@ create table if not exists shops (
   reward text check (reward is null or length(reward) between 1 and 60),
   loyalty_days integer check (loyalty_days is null or loyalty_days between 1 and 365),
   logo text,
-  category_id text
+  category_id text,
+  ready_text text check (ready_text is null or length(ready_text) between 1 and 40)
 );
 create table if not exists counters (
   shop_id text not null references shops(id) on delete cascade,

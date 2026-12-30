@@ -12,10 +12,10 @@ const minutes = (s: number) => {
 
 type Place = { lat: number | null; lng: number | null; welcome: string | null }
 type Loyalty = { on: boolean; goal: number; reward: string; days: number | null }
-type Profile = { id: string; name: string; category: string | null; logo: number } // logo: 0 بلا شعار، وإلا رقم يتغير مع كل تحديث
+type Profile = { id: string; name: string; category: string | null; logo: number; ready: string | null } // logo: 0 بلا شعار، وإلا رقم يتغير مع كل تحديث
 type Props = {
   shop: { late: number; place: Place; loyalty: Loyalty; profile: Profile }
-  categories: { id: string; name: string }[]; initial: BoardOrder[]
+  categories: { id: string; name: string; ready_text: string | null }[]; initial: BoardOrder[]
 }
 export default function Board({ shop: initialShop, categories, initial }: Props) {
   const [shop, setShop] = useState(initialShop)
@@ -291,6 +291,8 @@ function ProfileForm({ profile, categories, onSaved }: {
 }) {
   const [name, setName] = useState(profile.name)
   const [category, setCategory] = useState(profile.category ?? '')
+  const [ready, setReady] = useState(profile.ready ?? '')
+  const catReady = categories.find((c) => c.id === category)?.ready_text ?? 'طلبك جاهز'
   const [logo, setLogo] = useState<string | null | undefined>(undefined) // undefined: بلا تغيير
   const { note, setNote, busy, save } = useSave()
   const preview = logo ?? (logo === undefined && profile.logo ? `/api/logo/${profile.id}?v=${profile.logo}` : null)
@@ -311,11 +313,13 @@ function ProfileForm({ profile, categories, onSaved }: {
         <option value="">{categories.length ? 'اختر النشاط' : 'لا توجد أنشطة بعد'}</option>
         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
+      <label>عبارة الجاهزية<small>تظهر للعميل عند الجاهزية، مثل «تفضل، جاء دورك»</small>
+        <input value={ready} maxLength={40} placeholder={catReady} onChange={(e) => setReady(e.target.value)} /></label>
       {note && <p role="status"><b>{note}</b></p>}
       <button className="btn go" disabled={busy || !name.trim()} onClick={async () => {
-        const data = logo === undefined ? { name, category } : { name, category, logo }
+        const data = logo === undefined ? { name, category, ready } : { name, category, ready, logo }
         if (await save('/api/shop/profile', data, 'تم الحفظ.')) {
-          onSaved({ ...profile, name: name.trim(), category: category || null, logo: logo === undefined ? profile.logo : logo ? Date.now() : 0 })
+          onSaved({ ...profile, name: name.trim(), category: category || null, ready: ready.trim() || null, logo: logo === undefined ? profile.logo : logo ? Date.now() : 0 })
           setLogo(undefined)
         }
       }}>حفظ</button>

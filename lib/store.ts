@@ -7,7 +7,7 @@ export type Shop = {
   timezone: string; day_start_hour: number
   lat: number | null; lng: number | null; welcome: string | null
   loyalty: number; reward: string | null; loyalty_days: number | null
-  category_id: string | null; has_logo: number
+  category_id: string | null; has_logo: number; own_ready: string | null
 }
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
@@ -73,7 +73,7 @@ export async function rateOrder(orderId: string, stars: number, note: string | n
 export async function getShop(id: string) {
   return (await q<Shop>(
     `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour, lat, lng, welcome, loyalty, reward, loyalty_days,
-       category_id, logo is not null as has_logo
+       category_id, logo is not null as has_logo, ready_text as own_ready
      from shops where id = ?1`, [id]))[0] ?? null
 }
 
@@ -197,7 +197,7 @@ async function customerOrder(where: string, value: string): Promise<CustomerOrde
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
        s.name as shop_name, s.stamp_goal, s.loyalty, s.reward, s.loyalty_days, s.logo is not null as has_logo, s.timezone, s.day_start_hour,
-       (select ready_text from categories where id = s.category_id) as ready_text
+       coalesce(s.ready_text, (select ready_text from categories where id = s.category_id)) as ready_text
      from orders o join shops s on s.id = o.shop_id where ${where}`, [value])
   if (!row) return null
   const { business_day, timezone, day_start_hour, ...order } = row
@@ -233,7 +233,7 @@ export async function getCard(id: string) {
   return (await q<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null; has_logo: number; logo_v: number; ready_text: string | null }>(
     `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, c.stamps_since, s.name as shop_name, s.stamp_goal, s.lat, s.lng, s.welcome,
        s.logo is not null as has_logo, length(s.logo) as logo_v,
-       (select ready_text from categories where id = s.category_id) as ready_text
+       coalesce(s.ready_text, (select ready_text from categories where id = s.category_id)) as ready_text
      from cards c join shops s on s.id = c.shop_id where c.id = ?1`, [id]))[0] ?? null
 }
 
@@ -259,11 +259,11 @@ export function cleanLogo(v: unknown) {
   if (v === null || v === '') return null
   return typeof v === 'string' && v.length <= LOGO_MAX && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : undefined
 }
-export async function setProfile(shopId: string, p: { name: string; category: string | null; logo?: string | null }, at = Date.now()) {
+export async function setProfile(shopId: string, p: { name: string; category: string | null; logo?: string | null; ready?: string | null }, at = Date.now()) {
   await batch([
-    [`update shops set name = ?2, category_id = (select id from categories where id = ?3)
-      ${p.logo !== undefined ? ', logo = ?4' : ''} where id = ?1`,
-    p.logo !== undefined ? [shopId, p.name, p.category, p.logo] : [shopId, p.name, p.category]],
+    [`update shops set name = ?2, category_id = (select id from categories where id = ?3), ready_text = ?4
+      ${p.logo !== undefined ? ', logo = ?5' : ''} where id = ?1`,
+    p.logo !== undefined ? [shopId, p.name, p.category, p.ready ?? null, p.logo] : [shopId, p.name, p.category, p.ready ?? null]],
     [`update cards set apple_updated = ?2 where shop_id = ?1`, [shopId, at]],
   ])
 }
