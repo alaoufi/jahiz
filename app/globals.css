@@ -68,7 +68,7 @@ a { color: inherit; }
 dialog { margin: auto; border: 0; border-radius: 24px; padding: 22px; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); color: var(--ink); background: var(--paper); }
 dialog::backdrop { background: rgb(22 48 43 / .72); }
 .sheet { display: grid; gap: 12px; text-align: center; }
-.sheet .num { font-size: 72px; font-weight: 800; line-height: 1; }
+.sheet .num { max-width: 100%; overflow-wrap: anywhere; font-size: min(72px, calc(480px / var(--n, 4))); font-weight: 800; line-height: 1; }
 .sheet .qr { width: min(260px, 100%); margin: 0 auto; }
 .sheet .qr svg { display: block; width: 100%; height: auto; }
 .sheet video { width: 100%; border-radius: 14px; background: var(--ink); aspect-ratio: 1; object-fit: cover; }
@@ -79,7 +79,7 @@ dialog::backdrop { background: rgb(22 48 43 / .72); }
 .pager.done { background: var(--mist); color: var(--ink); }
 .pager .shop { font-weight: 600; font-size: 17px; }
 .pager .face { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 28px 0; }
-.pager .big { font-size: min(46vw, 230px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.pager .big { max-width: 100%; overflow-wrap: anywhere; font-size: min(46vw, 230px, calc(118vw / var(--n, 3))); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .pager.ready .big { animation: knock 1.1s ease-in-out 3; }
 @keyframes knock { 0%, 60%, 100% { transform: none; } 10%, 30%, 50% { transform: rotate(-4deg); } 20%, 40% { transform: rotate(4deg); } }
 .pager h1 { font-size: 30px; font-weight: 700; line-height: 1.3; }

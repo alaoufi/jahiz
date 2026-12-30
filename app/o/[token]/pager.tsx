@@ -95,7 +95,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
       <p className="shop">{o.shop}</p>
       <div className="face" aria-live="assertive">
         <p>رقم طلبك</p>
-        <div className="big">{o.number}</div>
+        <div className="big" style={{ "--n": Math.max(3, o.number.length) } as React.CSSProperties}>{o.number}</div>
         <h1>{title}</h1>
         {o.status === 'ready' && <p>تفضل بالاستلام من الكاونتر</p>}
       </div>

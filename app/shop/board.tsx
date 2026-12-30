@@ -187,7 +187,7 @@ function Sheet({ o, goal, onClose, act }: {
   return (
     <dialog ref={ref} onClose={onClose} aria-label={`الطلب ${o.label}`}>
       <div className="sheet">
-        <div className="num">{o.label}</div>
+        <div className="num" style={{ "--n": Math.max(4, o.label.length) } as React.CSSProperties}>{o.label}</div>
         {scan ? <Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /> : o.linked ? (
           <p>{o.alerts ? 'مربوط بجوال العميل، والتنبيه مفعّل.' : 'مربوط بجوال العميل. التنبيه يظهر له ما دامت الصفحة مفتوحة، فناده بالرقم أيضًا.'}
             {' '}الأختام: {o.stamps} من {goal}.</p>
