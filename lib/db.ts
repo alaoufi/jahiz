@@ -27,7 +27,8 @@ async function local(): Promise<Run> {
   return async (stmts) => {
     db.exec('begin immediate')
     try {
-      const out = stmts.map(([sql, params = []]) => db.prepare(sql).all(...params))
+      // node:sqlite يرجع كائنات بلا prototype، وNext لا يمررها إلى مكونات العميل
+      const out = stmts.map(([sql, params = []]) => db.prepare(sql).all(...params).map((r: Row) => ({ ...r })))
       db.exec('commit')
       return out
     } catch (e) { db.exec('rollback'); throw e }

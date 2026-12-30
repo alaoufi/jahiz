@@ -28,7 +28,7 @@ Cloudflare Workers وقاعدة D1، والإعداد كله في `wrangler.json
 
 بعد أول نشر أضف السر `ADMIN_KEY` (16 حرفًا على الأقل) من Settings ثم Variables and Secrets، ثم افتح `/setup`. كل دفع إلى `main` بعدها ينشر تلقائيًا.
 
-جداول القاعدة في `db/schema.sql`. لتطبيقها على قاعدة جديدة: `npx wrangler d1 execute jahiz --remote --file db/schema.sql`
+جداول القاعدة في `db/schema.sql`. أي تعديل على قاعدة موجودة له ملف `db/migrations-NNN-*.sql` يُنفَّذ مرة واحدة من Console القاعدة في لوحة Cloudflare. لتطبيقها على قاعدة جديدة: `npx wrangler d1 execute jahiz --remote --file db/schema.sql`
 
 ## التطوير
 

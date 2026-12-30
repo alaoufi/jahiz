@@ -15,6 +15,7 @@ export default function Board({ shop, initial }: Props) {
   const [orders, setOrders] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [invoice, setInvoice] = useState('')
   const [sheet, setSheet] = useState<string | null>(null)
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
@@ -70,12 +71,13 @@ export default function Board({ shop, initial }: Props) {
   const create = async () => {
     setBusy(true)
     let id = ''
-    if (await run(async () => { id = (await api('/api/shop/orders', {})).order.id })) setSheet(id)
+    if (await run(async () => { id = (await api('/api/shop/orders', { invoice })).order.id })) { setSheet(id); setInvoice('') }
     setBusy(false)
   }
 
   const preparing = orders.filter((o) => o.status === 'preparing')
   const ready = orders.filter((o) => o.status === 'ready')
+  const done = orders.filter((o) => o.status === 'picked_up')
   const open = orders.find((o) => o.id === sheet)
 
   return (
@@ -87,7 +89,7 @@ export default function Board({ shop, initial }: Props) {
       {error && <p className="offline" role="alert">{error}</p>}
       <div className="lanes">
         <section>
-          <h2>قيد التحضير <span>{preparing.length}</span></h2>
+          <h2>تنتظر التسليم <span>{preparing.length}</span></h2>
           {!preparing.length && <p className="none">لا توجد طلبات. اضغط «طلب جديد» ليظهر الرقم والرمز.</p>}
           <div className="grid">
             {preparing.map((o) => {
@@ -95,8 +97,8 @@ export default function Board({ shop, initial }: Props) {
               return (
                 <article key={o.id} className={`ticket ${going ? 'sending' : o.waited >= shop.late * 60 ? 'late' : ''}`}>
                   <button className="main" onClick={() => toggleReady(o.id)}
-                    aria-label={going ? `تراجع عن الطلب ${o.number}` : `الطلب ${o.number} جاهز`}>
-                    <span className="num">{o.number}</span>
+                    aria-label={going ? `تراجع عن الطلب ${o.label}` : `الطلب ${o.label} جاهز`}>
+                    <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
                     <span className="wait">{going ? 'اضغط للتراجع' : minutes(o.waited)}</span>
                   </button>
                   <Foot o={o} goal={shop.goal} onOpen={() => setSheet(o.id)} />
@@ -106,14 +108,14 @@ export default function Board({ shop, initial }: Props) {
           </div>
         </section>
         <section>
-          <h2>جاهز للاستلام <span>{ready.length}</span></h2>
+          <h2>تنتظر الاستلام <span>{ready.length}</span></h2>
           {!ready.length && <p className="none">اضغط رقم الطلب عند جاهزيته لينتقل هنا ويصل التنبيه للعميل.</p>}
           <div className="grid">
             {ready.map((o) => (
               <article key={o.id} className="ticket ready">
                 <button className="main" onClick={() => run(() => act(o.id, { action: 'pickup' }))}
-                  aria-label={`تم استلام الطلب ${o.number}`}>
-                  <span className="num">{o.number}</span>
+                  aria-label={`تم استلام الطلب ${o.label}`}>
+                  <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
                   <span className="wait">جاهز {minutes(o.ready_for ?? 0)}، اضغط عند الاستلام</span>
                 </button>
                 <Foot o={o} goal={shop.goal} onOpen={() => setSheet(o.id)} />
@@ -121,8 +123,26 @@ export default function Board({ shop, initial }: Props) {
             ))}
           </div>
         </section>
+        <section>
+          <h2>تم تسليمها اليوم <span>{done.length}</span></h2>
+          {!done.length && <p className="none">بعد ضغط الطلب الجاهز عند استلامه، يظهر هنا بعلامة «تم الاستلام».</p>}
+          <div className="grid">
+            {done.map((o) => (
+              <article key={o.id} className="ticket done" aria-label={`الطلب ${o.label} تم استلامه`}>
+                <div className="main">
+                  <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
+                  <span className="wait">✓ تم الاستلام {minutes(o.picked_for ?? 0)}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       </div>
-      <div className="dock"><button className="btn go" disabled={busy} onClick={create}>طلب جديد</button></div>
+      <form className="dock" onSubmit={(e) => { e.preventDefault(); void create() }}>
+        <input value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={20} inputMode="text" dir="ltr"
+          placeholder="رقم الفاتورة (اختياري)" aria-label="رقم الفاتورة، اتركه فارغًا للرقم الآلي" />
+        <button className="btn go" disabled={busy}>طلب جديد</button>
+      </form>
       {open && (
         <Sheet key={open.id} o={open} goal={shop.goal} onClose={() => setSheet(null)}
           act={(data) => { if (timers.current.has(open.id)) stopSending(open.id); return run(() => act(open.id, data)) }} />
@@ -138,7 +158,7 @@ function Foot({ o, goal, onOpen }: { o: BoardOrder; goal: number; onOpen: () => 
       <span className={o.linked ? 'on' : ''}>
         {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'الصفحة فقط' : 'غير مربوط'}
       </span>
-      <button onClick={onOpen} aria-label={`خيارات الطلب ${o.number}`}>خيارات</button>
+      <button onClick={onOpen} aria-label={`خيارات الطلب ${o.label}`}>خيارات</button>
     </div>
   )
 }
@@ -160,9 +180,9 @@ function Sheet({ o, goal, onClose, act }: {
   }, [act])
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-label={`الطلب ${o.number}`}>
+    <dialog ref={ref} onClose={onClose} aria-label={`الطلب ${o.label}`}>
       <div className="sheet">
-        <div className="num">{o.number}</div>
+        <div className="num">{o.label}</div>
         {scan ? <Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /> : o.linked ? (
           <p>{o.alerts ? 'مربوط بجوال العميل، والتنبيه مفعّل.' : 'مربوط بجوال العميل. التنبيه يظهر له ما دامت الصفحة مفتوحة، فناده بالرقم أيضًا.'}
             {' '}الأختام: {o.stamps} من {goal}.</p>
@@ -179,7 +199,7 @@ function Sheet({ o, goal, onClose, act }: {
         {!o.linked && !scan && <button className="btn quiet" onClick={() => setScan(true)}>مسح بطاقة العميل</button>}
         <button className="btn quiet" onClick={() => ref.current?.close()}>إغلاق</button>
         <button className="btn stop" onClick={async () => {
-          if (confirm(`إلغاء الطلب ${o.number}؟`) && (await act({ action: 'cancel' }))) onClose()
+          if (confirm(`إلغاء الطلب ${o.label}؟`) && (await act({ action: 'cancel' }))) onClose()
         }}>إلغاء الطلب</button>
       </div>
     </dialog>

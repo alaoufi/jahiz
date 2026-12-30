@@ -21,7 +21,7 @@ export async function customerView(order: CustomerOrder) {
   const push = card
     ? await q('select 1 from push_subs where card_id = ?1 limit 1', [card.id]) : []
   return {
-    number: order.number, status: order.status, reminds: order.remind_count,
+    number: order.label, status: order.status, reminds: order.remind_count,
     shop: order.shop_name, goal: order.stamp_goal,
     mine: !!card, stamps: card?.stamps ?? null,
     pushed: push.length > 0, install: card ? cardKey(card.id) : null,

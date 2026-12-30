@@ -37,6 +37,8 @@ create table if not exists orders (
   remind_count integer not null default 0,
   created_at integer not null,
   ready_at integer,
+  picked_at integer,
+  invoice text check (invoice is null or length(invoice) between 1 and 20),
   unique (shop_id, business_day, number)
 );
 create index if not exists orders_open_idx on orders (shop_id, status);

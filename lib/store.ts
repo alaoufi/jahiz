@@ -7,12 +7,12 @@ export type Shop = {
   timezone: string; day_start_hour: number
 }
 export type BoardOrder = {
-  id: string; number: number; token: string; status: Status; remind_count: number
-  waited: number; ready_for: number | null
+  id: string; number: number; label: string; token: string; status: Status; remind_count: number
+  waited: number; ready_for: number | null; picked_for: number | null
   linked: number; alerts: number; stamps: number | null
 }
 export type CustomerOrder = {
-  id: string; number: number; status: Status; card_id: string | null; remind_count: number
+  id: string; number: number; label: string; status: Status; card_id: string | null; remind_count: number
   shop_id: string; shop_name: string; stamp_goal: number
 }
 export type Card = {
@@ -33,19 +33,28 @@ export async function getShop(id: string) {
      from shops where id = ?1`, [id]))[0] ?? null
 }
 
-/** رقم جديد: العدّاد والطلب في عملية واحدة، فلا يتكرر الرقم حتى لو ضغط كاشيران معًا */
-export async function createOrder(shop: Shop, at = Date.now()) {
+/** رقم الفاتورة اختياري: حروف وأرقام وشرطة، حتى 20 خانة. فارغ يعني الرقم الآلي. */
+export function cleanInvoice(v: unknown) {
+  const s = typeof v === 'string' ? v.trim().replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)) : ''
+  if (!s) return null
+  return /^[\p{L}\p{N}\-\/#]{1,20}$/u.test(s) ? s : undefined
+}
+
+/** رقم جديد: العدّاد والطلب في عملية واحدة، فلا يتكرر الرقم حتى لو ضغط كاشيران معًا.
+ *  الرقم الآلي يُحفظ دائمًا، ورقم الفاتورة (إن وُجد) هو ما يظهر للمحل والعميل. */
+export async function createOrder(shop: Shop, at = Date.now(), invoice: string | null = null) {
   const day = businessDay(shop, at)
   const [, rows] = await batch([
     [`insert into counters (shop_id, business_day, last_number) values (?1, ?2, 1)
       on conflict (shop_id, business_day) do update set last_number = last_number + 1`, [shop.id, day]],
-    [`insert into orders (id, shop_id, business_day, number, token, created_at)
-      select ?3, shop_id, business_day, last_number, ?4, ?5 from counters
+    [`insert into orders (id, shop_id, business_day, number, token, created_at, invoice)
+      select ?3, shop_id, business_day, last_number, ?4, ?5, ?6 from counters
       where shop_id = ?1 and business_day = ?2
-      returning id, number, token, business_day`,
-    [shop.id, day, crypto.randomUUID(), newToken(), at]],
+      returning id, number, coalesce(invoice, number) as label, token, business_day`,
+    [shop.id, day, crypto.randomUUID(), newToken(), at, invoice]],
   ])
-  return rows[0] as { id: string; number: number; token: string; business_day: string }
+  const o = rows[0] as { id: string; number: number; label: string | number; token: string; business_day: string }
+  return { ...o, label: String(o.label) }
 }
 
 export async function listBoard(shop: Shop) {
@@ -54,14 +63,16 @@ export async function listBoard(shop: Shop) {
     [`update orders set status = 'expired'
       where shop_id = ?1 and status in ('preparing', 'ready') and business_day < ?2`,
     [shop.id, businessDay(shop, now)]],
-    [`select o.id, o.number, o.token, o.status, o.remind_count,
+    [`select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.status, o.remind_count,
         (?2 - o.created_at) / 1000 as waited, (?2 - o.ready_at) / 1000 as ready_for,
+        (?2 - o.picked_at) / 1000 as picked_for,
         o.card_id is not null as linked, c.stamps,
         (coalesce(c.google_saved, 0)
           or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
       from orders o left join cards c on c.id = o.card_id
-      where o.shop_id = ?1 and o.status in ('preparing', 'ready')
-      order by o.business_day, o.number`, [shop.id, now]],
+      where o.shop_id = ?1 and (o.status in ('preparing', 'ready')
+        or (o.status = 'picked_up' and o.business_day = ?3))
+      order by o.status = 'picked_up', o.business_day, o.number`, [shop.id, now, businessDay(shop, now)]],
   ])
   return rows as BoardOrder[]
 }
@@ -84,7 +95,7 @@ export async function act(shopId: string, orderId: string, action: Action) {
       // الختم أولًا ثم تغيير الحالة، في عملية واحدة: ختم واحد فقط لكل طلب
       [`update cards set stamps = stamps + 1
         where id = (select card_id from orders where ${own} and status = 'ready')`, p],
-      [`update orders set status = 'picked_up' where ${own} and status = 'ready' returning id`, p],
+      [`update orders set status = 'picked_up', picked_at = ?3 where ${own} and status = 'ready' returning id`, [...p, Date.now()]],
     ]))[1].length > 0
     case 'redeem': return (await q(
       `update cards set stamps = stamps - (select stamp_goal from shops where id = ?2)
@@ -103,7 +114,7 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
-    `select o.id, o.number, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
+    `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
        s.name as shop_name, s.stamp_goal, s.timezone, s.day_start_hour
      from orders o join shops s on s.id = o.shop_id where ${where}`, [value])
   if (!row) return null
