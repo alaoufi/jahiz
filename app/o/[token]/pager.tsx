@@ -6,8 +6,8 @@ import { api } from '../../client'
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 
-type Props = { token: string; initial: CustomerView; google: boolean; vapid: string }
-export default function Pager({ token, initial, google, vapid }: Props) {
+type Props = { token: string; initial: CustomerView; google: boolean; appleWallet: boolean; vapid: string }
+export default function Pager({ token, initial, google, appleWallet, vapid }: Props) {
   const [o, setO] = useState(initial)
   const [offline, setOffline] = useState(false)
   const [armed, setArmed] = useState(false)
@@ -114,6 +114,9 @@ export default function Pager({ token, initial, google, vapid }: Props) {
             </ol>
             <p>تفعلها مرة واحدة لهذا المحل، وتصلك تنبيهات كل طلباتك القادمة.</p>
           </details>
+        )}
+        {o.mine && appleWallet && apple && (
+          <a className="btn quiet" href={`/api/o/${token}/apple`}>أضف البطاقة إلى Apple Wallet</a>
         )}
         {o.mine && google && !apple && (
           <a className="btn quiet" href={`/api/o/${token}/google`}>أضف البطاقة إلى محفظة Google</a>

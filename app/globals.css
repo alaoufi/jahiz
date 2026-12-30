@@ -23,6 +23,8 @@ a { color: inherit; }
 .form p { color: var(--soft); }
 .form p.error { color: var(--stop); }
 .form label { display: grid; gap: 6px; font-weight: 600; }
+.form h2 { font-size: 17px; margin-top: 8px; }
+.form textarea { background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.4 monospace; width: 100%; word-break: break-all; }
 .form small { font-weight: 400; color: var(--soft); }
 .form input { background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; width: 100%; }
 

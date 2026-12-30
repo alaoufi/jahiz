@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { appleEnabled } from '@/lib/apple-wallet'
 import { customerView } from '@/lib/customer'
 import { googleEnabled } from '@/lib/env'
 import { vapidKeys } from '@/lib/keys'
@@ -11,5 +12,5 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   const order = await getOrder(token)
   if (!order) notFound()
   return <Pager token={token} initial={await customerView(order)}
-    google={googleEnabled()} vapid={vapidKeys().publicKey} />
+    google={googleEnabled()} appleWallet={appleEnabled()} vapid={vapidKeys().publicKey} />
 }

@@ -23,6 +23,7 @@ create table if not exists cards (
   token text not null unique,
   stamps integer not null default 0 check (stamps >= 0),
   google_saved integer not null default 0,
+  apple_updated integer not null default 0,
   unique (shop_id, device_id)
 );
 create table if not exists orders (
@@ -50,3 +51,10 @@ create table if not exists push_subs (
   auth text not null
 );
 create index if not exists push_subs_card_idx on push_subs (card_id);
+create table if not exists apple_regs (
+  device text not null,
+  card_id text not null references cards(id) on delete cascade,
+  push_token text not null,
+  primary key (device, card_id)
+);
+create index if not exists apple_regs_card_idx on apple_regs (card_id);
