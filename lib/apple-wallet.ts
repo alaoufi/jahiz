@@ -4,7 +4,7 @@ import { zipSync } from 'fflate'
 import { q } from './db'
 import { appUrl } from './env'
 import { adminKey } from './keys'
-import { shortStatus } from './message'
+import { HEAD } from './google-wallet'
 import { getCard, latestOrder } from './store'
 
 // شهادة أبل الوسيطة (Apple WWDR G4، عامة، صالحة حتى 2030-12-10). تُرفق مع كل توقيع.
@@ -55,7 +55,6 @@ async function passJson(cardId: string) {
   const card = (await getCard(cardId))!
   const order = await latestOrder(cardId)
   const current = order && order.status !== 'expired' ? order : null
-  const stamps = `${card.stamps} من ${card.stamp_goal}`
   return {
     formatVersion: 1,
     passTypeIdentifier: passType(), teamIdentifier: process.env.APPLE_TEAM_ID!, serialNumber: card.id,
@@ -64,18 +63,16 @@ async function passJson(cardId: string) {
     foregroundColor: 'rgb(255, 255, 255)', labelColor: 'rgb(200, 232, 216)',
     webServiceURL: `${appUrl()}/api/apple`, authenticationToken: passAuth(card.id),
     storeCard: {
-      primaryFields: [current
-        ? { key: 'order', label: 'رقم الطلب', value: current.label, changeMessage: 'طلبك %@' }
-        : { key: 'order', label: 'الأختام', value: stamps }],
-      secondaryFields: [
-        { key: 'status', label: 'الحالة', value: current ? shortStatus(current) : 'لا يوجد طلب حالي',
-          changeMessage: `${card.shop_name}: %@` },
-        { key: 'stamps', label: 'الأختام', value: stamps, textAlignment: 'PKTextAlignmentRight' },
+      // مختصرة مثل بطاقة قوقل: الحالة كبيرة، ورقم الطلب فوقها
+      primaryFields: [{ key: 'status', label: current ? `طلب رقم ${current.label}` : 'رِنّ',
+        value: current ? HEAD[current.status] : 'لا يوجد طلب حالي', changeMessage: `${card.shop_name}: %@` }],
+      backFields: [
+        ...(current?.status === 'picked_up' ? [{ key: 'rate', label: 'قيّم طلبك (اختياري)', value: `${appUrl()}/o/${current.token}` }] : []),
+        { key: 'how', label: 'الرمز', value: 'اعرض الرمز للكاشير ليُربط طلبك القادم بهذه البطاقة.' },
       ],
-      backFields: [{ key: 'how', label: 'طريقة الاستخدام', value: 'اعرض الرمز عند الكاشير ليُضاف لك الختم مع كل طلب.' }],
     },
     barcodes: [{ format: 'PKBarcodeFormatQR', message: card.token, messageEncoding: 'iso-8859-1',
-      altText: 'اعرضه عند الكاشير' }],
+      altText: 'اعرضه للكاشير' }],
     // عند الاقتراب من المحل يعرض الآيفون البطاقة على شاشة القفل مع رسالة الترحيب
     ...(card.lat != null && card.lng != null ? {
       locations: [{ latitude: card.lat, longitude: card.lng, relevantText: welcomeText(card) }],

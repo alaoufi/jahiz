@@ -1,4 +1,6 @@
+import { after } from 'next/server'
 import { customerView, ownOrder } from '@/lib/customer'
+import { syncCustomer } from '@/lib/notify'
 import { body, fail, str } from '@/lib/http'
 import { rateOrder } from '@/lib/store'
 
@@ -16,5 +18,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     if (/no such table/i.test(String(e))) return fail(503, 'التقييم غير متاح الآن.')
     throw e
   }
+  after(() => syncCustomer(own.order.id, false)) // يزيل رابط التقييم من بطاقة المحفظة
   return Response.json(await customerView(own.order))
 }

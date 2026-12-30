@@ -41,8 +41,8 @@ test('بطاقة أبل: الملفات، والبصمات، والتوقيع، 
   const pass = JSON.parse(new TextDecoder().decode(files['pass.json']))
   expect(pass).toMatchObject({ passTypeIdentifier: 'pass.test.rinn', teamIdentifier: 'TEAM123456', serialNumber: card.id,
     organizationName: 'بخاري', webServiceURL: 'https://example.test/api/apple', authenticationToken: apple.passAuth(card.id) })
-  expect(pass.storeCard.primaryFields[0]).toMatchObject({ label: 'رقم الطلب', value: 'INV-9' })
-  expect(pass.storeCard.secondaryFields.map((f: any) => f.value)).toEqual(['قيد التحضير', '0 من 5'])
+  expect(pass.storeCard.primaryFields).toEqual([expect.objectContaining({ label: 'طلب رقم INV-9', value: 'قيد التحضير' })])
+  expect(pass.storeCard.secondaryFields).toBeUndefined()
   expect(pass.barcodes[0].message).toBe(card.token)
 
   // التوقيع: PKCS#7 بشهادة البطاقة وشهادة أبل الوسيطة، وبصمة manifest.json

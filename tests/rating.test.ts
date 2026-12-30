@@ -16,6 +16,25 @@ test('التقييم: بعد الاستلام فقط، ومرة واحدة، و�
   expect((await s.listBoard(shop)).find((b) => b.id === order.id)?.stars).toBe(4)
 })
 
+test('بطاقة قوقل مختصرة: الحالة كبيرة، ورابط التقييم بعد الاستلام فقط', async () => {
+  Object.assign(process.env, { APP_URL: 'https://example.test', GOOGLE_WALLET_ISSUER_ID: '123' })
+  const { googleObject } = await import('../lib/google-wallet')
+  await q(`insert into shops (id, slug, name, password_hash) values ('gw', 'gw', 'برجر', 'x')`)
+  const shop = (await s.getShop('gw'))!
+  const o = await s.createOrder(shop, Date.now(), 'A7')
+  const card = await s.claim((await s.getOrder(o.token))!, 'dev-g')
+  let g = await googleObject(card.id)
+  expect([g.header.defaultValue.value, g.subheader.defaultValue.value]).toEqual(['قيد التحضير', 'طلب رقم A7'])
+  expect(g.textModulesData).toEqual([])
+  expect(g.linksModuleData.uris).toEqual([])
+  const id = (await s.getOrder(o.token))!.id
+  await q(`update orders set status = 'ready' where id = ?1`, [id])
+  expect((await googleObject(card.id)).header.defaultValue.value).toBe('طلبك جاهز ✅')
+  await q(`update orders set status = 'picked_up' where id = ?1`, [id])
+  g = await googleObject(card.id)
+  expect(g.linksModuleData.uris[0]).toMatchObject({ uri: `https://example.test/o/${o.token}`, description: 'قيّم طلبك (اختياري)' })
+})
+
 test('قبل تطبيق ترحيل التقييم: الشاشة تعمل دون نجوم', async () => {
   await q('drop table ratings')
   const shop = (await s.getShop('rt'))!

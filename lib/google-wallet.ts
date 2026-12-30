@@ -1,8 +1,7 @@
 import { createSign } from 'node:crypto'
 import { q } from './db'
 import { appUrl } from './env'
-import { shortStatus } from './message'
-import { getCard, latestOrder } from './store'
+import { getCard, getRating, latestOrder } from './store'
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1'
 const account = () => JSON.parse(process.env.GOOGLE_WALLET_SERVICE_ACCOUNT!) as { client_email: string; private_key: string }
@@ -48,34 +47,32 @@ const text = (value: string) => ({ defaultValue: { language: 'ar', value } })
 
 const COLORS: Record<string, string> = { ready: '#0B8F4D', picked_up: '#4A5A56', cancelled: '#4A5A56' }
 
-/** شكل البطاقة: الشعار، واسم المحل، ورقم الطلب كبيرًا، وتحته سطر بالحالة والأختام */
+/** الحالة هي الأهم، فتظهر كبيرة: «طلبك جاهز ✅» */
+export const HEAD: Record<string, string> = {
+  preparing: 'قيد التحضير', ready: 'طلبك جاهز ✅', picked_up: 'تم الاستلام', cancelled: 'أُلغي الطلب',
+}
+
+/** شكل البطاقة مختصر: اسم المحل، والحالة كبيرة، ورقم الطلب تحتها. بعد الاستلام رابط للتقييم الاختياري */
 export async function googleObject(cardId: string) {
   const card = (await getCard(cardId))!
   const order = await latestOrder(cardId)
   const current = order && order.status !== 'expired' ? order : null
+  const rate = current?.status === 'picked_up' && !(await getRating(current.id))
   return {
     id: objectId(cardId), classId: classId(card.shop_id), state: 'ACTIVE',
     logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رِنّ RINN') },
     cardTitle: text(card.shop_name),
-    subheader: text(current ? 'رقم الطلب' : 'بطاقة الأختام'),
-    header: text(current ? current.label : `${card.stamps} من ${card.stamp_goal}`),
+    subheader: text(current ? `طلب رقم ${current.label}` : 'رِنّ'),
+    header: text(current ? HEAD[current.status] : 'لا يوجد طلب حالي'),
     hexBackgroundColor: (current && COLORS[current.status]) ?? '#16302B',
-    textModulesData: [
-      { id: 'status', header: 'الحالة', body: current ? shortStatus(current) : 'لا يوجد طلب حالي' },
-      { id: 'stamps', header: 'الأختام', body: `${card.stamps} من ${card.stamp_goal}` },
-    ],
-    barcode: { type: 'QR_CODE', value: card.token, alternateText: 'اعرضه عند الكاشير لإضافة الختم' },
+    textModulesData: [],
+    linksModuleData: { uris: rate ? [{ id: 'rate', uri: `${appUrl()}/o/${current!.token}`, description: 'قيّم طلبك (اختياري)' }] : [] },
+    barcode: { type: 'QR_CODE', value: card.token, alternateText: 'اعرضه للكاشير' },
   }
 }
 
-/** صف الحالة والأختام على وجه البطاقة نفسها، لا داخل التفاصيل فقط */
-const field = (id: string) => ({ firstValue: { fields: [{ fieldPath: `object.textModulesData['${id}']` }] } })
-const shopClass = (id: string) => ({
-  id,
-  classTemplateInfo: { cardTemplateOverride: { cardRowTemplateInfos: [
-    { twoItems: { startItem: field('status'), endItem: field('stamps') } },
-  ] } },
-})
+/** فئة المحل بلا صفوف إضافية على وجه البطاقة (تُزيل صف الحالة والأختام من البطاقات القديمة) */
+const shopClass = (id: string) => ({ id })
 const classesReady = new Set<string>()
 async function ensureClass(id: string) {
   if (classesReady.has(id)) return

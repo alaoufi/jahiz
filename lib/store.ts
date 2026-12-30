@@ -13,7 +13,7 @@ export type BoardOrder = {
   linked: number; alerts: number; stamps: number | null; stars?: number | null
 }
 export type CustomerOrder = {
-  id: string; number: number; label: string; status: Status; card_id: string | null; remind_count: number
+  id: string; number: number; label: string; token: string; status: Status; card_id: string | null; remind_count: number
   shop_id: string; shop_name: string; stamp_goal: number
 }
 export type Card = {
@@ -168,7 +168,7 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
-    `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
+    `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
        s.name as shop_name, s.stamp_goal, s.timezone, s.day_start_hour
      from orders o join shops s on s.id = o.shop_id where ${where}`, [value])
   if (!row) return null
