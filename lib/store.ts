@@ -5,6 +5,7 @@ export type Status = 'preparing' | 'ready' | 'picked_up' | 'cancelled' | 'expire
 export type Shop = {
   id: string; slug: string; name: string; stamp_goal: number; late_minutes: number
   timezone: string; day_start_hour: number
+  lat: number | null; lng: number | null; welcome: string | null
 }
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
@@ -29,8 +30,25 @@ export function businessDay(shop: { timezone: string; day_start_hour: number }, 
 
 export async function getShop(id: string) {
   return (await q<Shop>(
-    `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour
+    `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour, lat, lng, welcome
      from shops where id = ?1`, [id]))[0] ?? null
+}
+
+/** موقع المحل ورسالة الترحيب: تظهر على شاشة قفل الآيفون إذا اقترب صاحب البطاقة من المحل */
+export function cleanPlace(v: Record<string, unknown>) {
+  if (v.lat == null && v.lng == null) return { lat: null, lng: null, welcome: null }
+  const lat = Number(v.lat), lng = Number(v.lng)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (!lat && !lng)) return null
+  const welcome = typeof v.welcome === 'string' ? v.welcome.trim().replace(/\s+/g, ' ').slice(0, 80) : ''
+  return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, welcome: welcome || null }
+}
+
+export async function setPlace(shopId: string, p: { lat: number | null; lng: number | null; welcome: string | null }, at = Date.now()) {
+  await batch([
+    [`update shops set lat = ?2, lng = ?3, welcome = ?4 where id = ?1`, [shopId, p.lat, p.lng, p.welcome]],
+    // البطاقات المحفوظة تأخذ الموقع الجديد عند تحديثها التالي
+    [`update cards set apple_updated = ?2 where shop_id = ?1`, [shopId, at]],
+  ])
 }
 
 /** رقم الفاتورة اختياري: حروف وأرقام وشرطة، حتى 20 خانة. فارغ يعني الرقم الآلي. */
@@ -148,7 +166,7 @@ export async function cardForDevice(shopId: string, deviceId: string) {
 }
 
 export async function getCard(id: string) {
-  return (await q<Card & { shop_name: string; stamp_goal: number }>(
-    `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, s.name as shop_name, s.stamp_goal
+  return (await q<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null }>(
+    `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, s.name as shop_name, s.stamp_goal, s.lat, s.lng, s.welcome
      from cards c join shops s on s.id = c.shop_id where c.id = ?1`, [id]))[0] ?? null
 }

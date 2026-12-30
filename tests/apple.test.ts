@@ -52,4 +52,11 @@ test('بطاقة أبل: الملفات، والبصمات، والتوقيع، 
     .toEqual(['test', 'Apple Worldwide Developer Relations Certification Authority'])
   expect(apple.validAuth(`ApplePass ${apple.passAuth(card.id)}`, card.id)).toBe(true)
   expect(apple.validAuth('ApplePass wrong', card.id)).toBe(false)
+
+  // بلا موقع لا توجد locations، ومع الموقع تظهر رسالة الترحيب
+  expect(pass.locations).toBeUndefined()
+  await s.setPlace('ap', { lat: 24.7, lng: 46.6, welcome: null })
+  const near = JSON.parse(new TextDecoder().decode(unzipSync(await apple.buildPass(card.id))['pass.json']))
+  expect(near.locations).toEqual([{ latitude: 24.7, longitude: 46.6, relevantText: 'أهلًا بك في بخاري 👋' }])
+  expect(near.maxDistance).toBe(150)
 })

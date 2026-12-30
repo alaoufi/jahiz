@@ -10,7 +10,8 @@ const minutes = (s: number) => {
   return m < 1 ? 'الآن' : m < 60 ? `منذ ${m} د` : `منذ ${Math.floor(m / 60)} س ${m % 60} د`
 }
 
-type Props = { shop: { name: string; late: number; goal: number }; initial: BoardOrder[] }
+type Place = { lat: number | null; lng: number | null; welcome: string | null }
+type Props = { shop: { name: string; late: number; goal: number; place: Place }; initial: BoardOrder[] }
 export default function Board({ shop, initial }: Props) {
   const [orders, setOrders] = useState(initial)
   const [error, setError] = useState('')
@@ -18,6 +19,8 @@ export default function Board({ shop, initial }: Props) {
   const [invoice, setInvoice] = useState('')
   const [sheet, setSheet] = useState<string | null>(null)
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
+  const [placeOpen, setPlaceOpen] = useState(false)
+  const [place, setPlace] = useState(shop.place)
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
 
   const run = useCallback(async (job: () => Promise<unknown>) => {
@@ -84,6 +87,7 @@ export default function Board({ shop, initial }: Props) {
     <main className="board">
       <header className="top">
         <h1>{shop.name}</h1>
+        <button onClick={() => setPlaceOpen(true)}>{place.lat == null ? 'موقع المحل' : 'الموقع ✓'}</button>
         <button onClick={async () => { await api('/api/logout', {}).catch(() => {}); location.href = '/login' }}>خروج</button>
       </header>
       {error && <p className="offline" role="alert">{error}</p>}
@@ -147,6 +151,7 @@ export default function Board({ shop, initial }: Props) {
         <Sheet key={open.id} o={open} goal={shop.goal} onClose={() => setSheet(null)}
           act={(data) => { if (timers.current.has(open.id)) stopSending(open.id); return run(() => act(open.id, data)) }} />
       )}
+      {placeOpen && <PlaceSheet name={shop.name} place={place} onSaved={setPlace} onClose={() => setPlaceOpen(false)} />}
     </main>
   )
 }
@@ -222,4 +227,70 @@ function Scanner({ onCode, onError }: { onCode: (code: string) => void; onError:
     return () => { gone = true; stop() }
   }, [])
   return <video ref={video} muted playsInline />
+}
+
+/** يقرأ الإحداثيات من رابط خرائط قوقل (@24.7,46.6 أو q=24.7,46.6) أو من نص «24.7, 46.6» */
+export function parseCoords(text: string): [number, number] | null {
+  const t = decodeURIComponent(text.trim())
+  const m = t.match(/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) ?? t.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/)
+    ?? t.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/)
+  if (!m) return null
+  const lat = Number(m[1]), lng = Number(m[2])
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null
+}
+
+function PlaceSheet({ name, place, onSaved, onClose }: {
+  name: string; place: Place; onSaved: (p: Place) => void; onClose: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [coords, setCoords] = useState<[number, number] | null>(place.lat == null ? null : [place.lat, place.lng!])
+  const [link, setLink] = useState('')
+  const [welcome, setWelcome] = useState(place.welcome ?? '')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { ref.current?.showModal() }, [])
+
+  const here = () => {
+    if (!navigator.geolocation) return setNote('المتصفح لا يدعم تحديد الموقع.')
+    setNote('جارٍ تحديد الموقع…')
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setCoords([p.coords.latitude, p.coords.longitude]); setNote(`تم تحديد الموقع (دقة ${Math.round(p.coords.accuracy)} م).`) },
+      () => setNote('لم نتمكن من تحديد الموقع. اسمح للمتصفح بالوصول للموقع، أو الصق رابطًا من خرائط قوقل.'),
+      { enableHighAccuracy: true, timeout: 15000 })
+  }
+  const save = async (data: object, done: string) => {
+    setBusy(true)
+    try {
+      const { place: p } = await api('/api/shop/place', data)
+      onSaved(p); setNote(done)
+    } catch (e) { setNote(e instanceof ApiError ? e.message : 'تعذّر الحفظ، حاول مرة أخرى.') }
+    setBusy(false)
+  }
+
+  return (
+    <dialog ref={ref} onClose={onClose} aria-label="موقع المحل ورسالة الترحيب">
+      <div className="sheet place">
+        <h2>موقع المحل</h2>
+        <p>إذا اقترب صاحب البطاقة من المحل، تظهر بطاقته ورسالة الترحيب على شاشة قفل الآيفون.</p>
+        <button className="btn" onClick={here}>📍 موقعي الحالي (وأنا داخل المحل)</button>
+        <input value={link} dir="ltr" placeholder="أو الصق رابط خرائط قوقل" aria-label="رابط الموقع من خرائط قوقل"
+          onChange={(e) => {
+            setLink(e.target.value)
+            const c = parseCoords(e.target.value)
+            if (c) { setCoords(c); setNote('تم أخذ الموقع من الرابط.') } else if (e.target.value) setNote('الرابط لا يحتوي إحداثيات. افتح المكان في الخرائط وانسخ الرابط من شريط العنوان.')
+          }} />
+        {coords && <p dir="ltr"><a href={`https://maps.google.com/?q=${coords[0]},${coords[1]}`} target="_blank" rel="noreferrer">
+          {coords[0].toFixed(5)}, {coords[1].toFixed(5)}</a></p>}
+        <input value={welcome} maxLength={80} onChange={(e) => setWelcome(e.target.value)}
+          placeholder={`أهلًا بك في ${name} 👋`} aria-label="رسالة الترحيب" />
+        {note && <p role="status"><b>{note}</b></p>}
+        <button className="btn go" disabled={busy || !coords}
+          onClick={() => save({ lat: coords![0], lng: coords![1], welcome }, 'تم الحفظ. تصل البطاقات عند تحديثها التالي.')}>حفظ</button>
+        {place.lat != null && (
+          <button className="btn stop" disabled={busy} onClick={() => { setCoords(null); void save({ lat: null, lng: null }, 'تم حذف الموقع.') }}>حذف الموقع</button>
+        )}
+        <button className="btn quiet" onClick={() => ref.current?.close()}>إغلاق</button>
+      </div>
+    </dialog>
+  )
 }

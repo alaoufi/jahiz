@@ -8,7 +8,10 @@ create table if not exists shops (
   stamp_goal integer not null default 10 check (stamp_goal between 1 and 100),
   late_minutes integer not null default 15 check (late_minutes between 1 and 600),
   failed_logins integer not null default 0,
-  locked_until integer not null default 0
+  locked_until integer not null default 0,
+  lat real check (lat is null or lat between -90 and 90),
+  lng real check (lng is null or lng between -180 and 180),
+  welcome text check (welcome is null or length(welcome) between 1 and 80)
 );
 create table if not exists counters (
   shop_id text not null references shops(id) on delete cascade,

@@ -9,5 +9,6 @@ export default async function ShopPage() {
   const id = await sessionShop()
   const shop = id && (await getShop(id))
   if (!shop) redirect('/login')
-  return <Board shop={{ name: shop.name, late: shop.late_minutes, goal: shop.stamp_goal }} initial={await listBoard(shop)} />
+  return <Board shop={{ name: shop.name, late: shop.late_minutes, goal: shop.stamp_goal,
+    place: { lat: shop.lat, lng: shop.lng, welcome: shop.welcome } }} initial={await listBoard(shop)} />
 }

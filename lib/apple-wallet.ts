@@ -49,6 +49,8 @@ export const validAuth = (header: string | null, cardId: string) => header === `
 const hex = (c: string) => `rgb(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)})`
 const COLORS: Record<string, string> = { ready: '#0B8F4D', picked_up: '#4A5A56', cancelled: '#4A5A56' }
 
+export const welcomeText = (s: { shop_name: string; welcome: string | null }) => s.welcome ?? `أهلًا بك في ${s.shop_name} 👋`
+
 async function passJson(cardId: string) {
   const card = (await getCard(cardId))!
   const order = await latestOrder(cardId)
@@ -74,6 +76,11 @@ async function passJson(cardId: string) {
     },
     barcodes: [{ format: 'PKBarcodeFormatQR', message: card.token, messageEncoding: 'iso-8859-1',
       altText: 'اعرضه عند الكاشير' }],
+    // عند الاقتراب من المحل يعرض الآيفون البطاقة على شاشة القفل مع رسالة الترحيب
+    ...(card.lat != null && card.lng != null ? {
+      locations: [{ latitude: card.lat, longitude: card.lng, relevantText: welcomeText(card) }],
+      maxDistance: 150,
+    } : {}),
   }
 }
 

@@ -93,3 +93,8 @@ dialog::backdrop { background: rgb(22 48 43 / .72); }
 .stamps li { width: 22px; height: 22px; border-radius: 50%; border: 2px solid currentColor; }
 .stamps li.full { background: currentColor; }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } .pager.ready .big { animation: none; } }
+.top h1 { flex: 1; }
+.place h2 { font-size: 22px; font-weight: 800; }
+.place p { color: var(--soft); }
+.place input { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; width: 100%; }
+.place a { color: var(--ink); font-weight: 600; }
