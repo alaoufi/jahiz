@@ -75,19 +75,27 @@ function Shops({ initial, categories }: { initial: ShopRow[]; categories: Catego
   const [edit, setEdit] = useState<ShopRow | 'new' | null>(null)
   const { error, busy, run } = useAction<{ shops: ShopRow[] }>('/api/admin/shops', (r) => setShops(r.shops))
   const current = edit === 'new' ? null : edit
+  const [org, setOrg] = useState('')
+  const isBranch = current ? !!current.org_id : !!org
   return (
     <section className="set">
       <h2>المحلات <small>({shops.length})</small></h2>
       {edit ? (
         <form key={current?.id ?? 'new'} className="set-form" onSubmit={(e) => { e.preventDefault(); void run({ ...form(e), id: current?.id }, () => setEdit(null)) }}>
           <h3>{current ? `تعديل «${current.name}»` : 'محل جديد'}</h3>
-          <label>اسم المحل<input name="name" maxLength={60} defaultValue={current?.name} required /></label>
+          {!current && <label>يتبع<small>فرع لمنشأة موجودة يأخذ شعارها واسمها وولاءها، وله موقعه ودخوله</small>
+            <select name="org" value={org} onChange={(e) => setOrg(e.target.value)}>
+              <option value="">منشأة جديدة (رئيسية)</option>
+              {shops.filter((s) => !s.org_id).map((s) => <option key={s.id} value={s.id}>فرع لـ «{s.name}»</option>)}
+            </select></label>}
+          <label>{isBranch ? 'اسم الفرع' : 'اسم المنشأة'}<input name="name" maxLength={60} defaultValue={current?.name}
+            placeholder={isBranch ? 'مثل: فرع العليا' : undefined} required /></label>
           {!current && <label>رمز المحل<small>للدخول، بالإنجليزي مثل qahwa-1</small>
             <input name="slug" dir="ltr" autoCapitalize="none" pattern="[A-Za-z0-9\-]{2,60}" required /></label>}
-          <label>النشاط<select name="category" defaultValue={categories.find((c) => c.name === current?.category)?.id ?? ''}>
+          {!isBranch && <label>النشاط<select name="category" defaultValue={categories.find((c) => c.name === current?.category)?.id ?? ''}>
             <option value="">بلا نشاط</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></label>
+          </select></label>}
           <label>كلمة مرور المحل<small>{current ? 'اتركها فارغة لتبقى كما هي' : '4 أحرف على الأقل'}</small>
             <input name="password" type="password" dir="ltr" minLength={4} autoComplete="new-password" required={!current} /></label>
           <label>ساعة بداية اليوم<small>عندها يعود الترقيم إلى 1</small>
@@ -97,12 +105,12 @@ function Shops({ initial, categories }: { initial: ShopRow[]; categories: Catego
           <button className="btn go" disabled={busy}>حفظ</button>
           <button type="button" className="btn quiet" onClick={() => setEdit(null)}>إلغاء</button>
         </form>
-      ) : <button className="btn go" onClick={() => setEdit('new')}>+ محل جديد</button>}
+      ) : <button className="btn go" onClick={() => { setOrg(''); setEdit('new') }}>+ منشأة أو فرع</button>}
       <ul className="shops">
         {shops.map((s) => (
-          <li key={s.id}>
-            {s.has_logo ? <img src={`/api/logo/${s.id}`} alt="" /> : <span className="ph" aria-hidden>🏪</span>}
-            <span><b>{s.name}</b><small dir="auto">{s.slug} · {s.category ?? 'بلا نشاط'} · {s.orders_today} طلب اليوم · {ago(s.last_order)}{s.loyalty ? ' · ولاء ✓' : ''}</small></span>
+          <li key={s.id} className={s.org_id ? 'branch' : ''}>
+            {s.has_logo ? <img src={`/api/logo/${s.org_id ?? s.id}`} alt="" /> : <span className="ph" aria-hidden>🏪</span>}
+            <span><b>{s.org_id ? `↳ ${s.name}` : s.name}</b><small dir="auto">{s.org_id ? `فرع لـ ${s.org_name} · ` : ''}{s.slug} · {s.category ?? 'بلا نشاط'} · {s.orders_today} طلب اليوم · {ago(s.last_order)}{s.loyalty ? ' · ولاء ✓' : ''}</small></span>
             <button className="btn quiet" onClick={() => setEdit(s)}>تعديل</button>
           </li>
         ))}

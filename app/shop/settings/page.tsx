@@ -9,9 +9,9 @@ export default async function SettingsPage() {
   const id = await sessionShop()
   const shop = id && (await getShop(id))
   if (!shop) redirect('/login')
-  return <ShopSettings categories={await listCategories()} shop={{
+  return <ShopSettings categories={await listCategories()} branch={shop.org_id ? shop.branch_name : null} shop={{
     place: { lat: shop.lat, lng: shop.lng, welcome: shop.welcome },
     loyalty: { on: !!shop.loyalty, goal: shop.stamp_goal, reward: shop.reward ?? 'طلب مجاني', days: shop.loyalty_days },
-    profile: { id: shop.id, name: shop.name, category: shop.category_id, logo: shop.has_logo ? 1 : 0, ready: shop.own_ready },
+    profile: { id: shop.org, name: shop.name, category: shop.category_id, logo: shop.has_logo ? 1 : 0, ready: shop.own_ready },
   }} />
 }

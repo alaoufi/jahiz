@@ -6,6 +6,7 @@ export async function POST(req: Request) {
   const id = await sessionShop()
   const shop = id && (await getShop(id))
   if (!shop) return fail(401, 'سجّل الدخول من جديد.')
+  if (shop.org_id) return fail(403, 'هذه الإعدادات تُدار من حساب المنشأة الرئيسية.')
   const data = await body(req)
   const name = str(data.name, 60)
   if (!name) return fail(400, 'اكتب اسم المحل.')

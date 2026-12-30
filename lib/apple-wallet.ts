@@ -5,7 +5,7 @@ import { q } from './db'
 import { appUrl } from './env'
 import { adminKey } from './keys'
 import { head } from './google-wallet'
-import { getCard, getLogo, latestOrder } from './store'
+import { getCard, getLogo, latestOrder, orgPlaces } from './store'
 
 // شهادة أبل الوسيطة (Apple WWDR G4، عامة، صالحة حتى 2030-12-10). تُرفق مع كل توقيع.
 const WWDR = `-----BEGIN CERTIFICATE-----
@@ -55,6 +55,7 @@ async function passJson(cardId: string) {
   const card = (await getCard(cardId))!
   const order = await latestOrder(cardId)
   const current = order && order.status !== 'expired' ? order : null
+  const places = await orgPlaces(card.shop_id)
   return {
     formatVersion: 1,
     passTypeIdentifier: passType(), teamIdentifier: process.env.APPLE_TEAM_ID!, serialNumber: card.id,
@@ -74,8 +75,8 @@ async function passJson(cardId: string) {
     barcodes: [{ format: 'PKBarcodeFormatQR', message: card.token, messageEncoding: 'iso-8859-1',
       altText: 'اعرضه للكاشير' }],
     // عند الاقتراب من المحل يعرض الآيفون البطاقة على شاشة القفل مع رسالة الترحيب
-    ...(card.lat != null && card.lng != null ? {
-      locations: [{ latitude: card.lat, longitude: card.lng, relevantText: welcomeText(card) }],
+    ...(places.length ? {
+      locations: places.map((p) => ({ latitude: p.lat, longitude: p.lng, relevantText: welcomeText({ shop_name: card.shop_name, welcome: p.welcome }) })),
       maxDistance: 150,
     } : {}),
   }

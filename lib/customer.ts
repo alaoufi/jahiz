@@ -7,7 +7,7 @@ import { type CustomerOrder, cardForDevice, getOrder, getRating, liveStamps } fr
 /** يرجع بطاقة هذا الجوال فقط إذا كان هو صاحب الطلب */
 export async function ownCard(order: CustomerOrder) {
   const device = await deviceId()
-  const card = device ? await cardForDevice(order.shop_id, device) : null
+  const card = device ? await cardForDevice(order.org_id, device) : null
   return card && card.id === order.card_id ? card : null
 }
 
@@ -24,7 +24,7 @@ export async function customerView(order: CustomerOrder) {
   const rating = card && order.status === 'picked_up' ? await getRating(order.id) : null
   return {
     number: order.label, status: order.status, reminds: order.remind_count,
-    shop: order.shop_name, goal: order.stamp_goal, logo: order.has_logo ? `/api/logo/${order.shop_id}` : null,
+    shop: order.shop_name, goal: order.stamp_goal, logo: order.has_logo ? `/api/logo/${order.org_id}` : null,
     mine: !!card, stamps: card && order.loyalty ? liveStamps(card, order.loyalty_days) : null,
     reward: order.reward ?? 'طلب مجاني', days: order.loyalty_days,
     readyText: readyText(order),

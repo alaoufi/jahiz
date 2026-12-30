@@ -1,0 +1,40 @@
+import { expect, test } from 'vitest'
+process.env.LOCAL_DB = ':memory:'
+const { q } = await import('../lib/db')
+const s = await import('../lib/store')
+
+test('الفروع: هوية المنشأة وولاؤها، وبطاقة واحدة وأختام مشتركة في كل الفروع', async () => {
+  await q(`insert into shops (id, slug, name, password_hash, loyalty, stamp_goal, reward) values ('hq', 'hq', 'بخاري الذهبي', 'x', 1, 3, 'وجبة مجانية')`)
+  await q(`insert into shops (id, slug, name, password_hash, org_id) values ('b1', 'b1', 'فرع العليا', 'x', 'hq')`)
+  const branch = (await s.getShop('b1'))!
+  expect(branch).toMatchObject({ name: 'بخاري الذهبي', branch_name: 'فرع العليا', org: 'hq', org_id: 'hq', loyalty: 1, stamp_goal: 3 })
+
+  // طلب في الفرع ثم طلب في الرئيسي من نفس الجوال: بطاقة واحدة وختمان
+  const serve = async (shopId: string) => {
+    const shop = (await s.getShop(shopId))!
+    const o = await s.createOrder(shop, Date.now())
+    const order = (await s.getOrder(o.token))!
+    expect(order.shop_name).toBe('بخاري الذهبي')
+    const card = await s.claim(order, 'phone-1')
+    await s.act(shopId, order.id, 'ready')
+    await s.act(shopId, order.id, 'pickup')
+    return card
+  }
+  const c1 = await serve('b1')
+  const c2 = await serve('hq')
+  expect(c1.id).toBe(c2.id)
+  expect(c1.shop_id).toBe('hq')
+  expect((await s.getCard(c1.id))!.stamps).toBe(2)
+
+  // الكاشير في الفرع يمسح بطاقة العميل نفسها لطلب جديد
+  const o3 = await s.createOrder(branch, Date.now())
+  expect(await s.linkCard('b1', (await s.getOrder(o3.token))!.id, c1.token)).toBe(true)
+  expect((await s.listBoard(branch)).find((b) => b.label === '2')?.stamps).toBe(2)
+
+  // مواقع كل الفروع لبطاقة أبل، والشعار من المنشأة
+  await s.setPlace('b1', { lat: 24.7, lng: 46.6, welcome: null }, Date.now(), 'hq')
+  await s.setPlace('hq', { lat: 21.5, lng: 39.2, welcome: 'حيّاك' })
+  expect((await s.orgPlaces('hq')).length).toBe(2)
+  await q(`update shops set logo = 'data:image/png;base64,AA==' where id = 'hq'`)
+  expect(await s.getLogo('b1')).toBe('data:image/png;base64,AA==')
+})

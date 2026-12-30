@@ -6,6 +6,7 @@ export async function POST(req: Request) {
   const id = await sessionShop()
   const shop = id && (await getShop(id))
   if (!shop) return fail(401, 'سجّل الدخول من جديد.')
+  if (shop.org_id) return fail(403, 'هذه الإعدادات تُدار من حساب المنشأة الرئيسية.')
   const l = cleanLoyalty(await body(req))
   if (!l) return fail(400, 'عدد الطلبات من 1 إلى 20، والمدة من 1 إلى 365 يومًا أو فارغة.')
   await setLoyalty(shop.id, l)

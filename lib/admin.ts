@@ -46,10 +46,12 @@ export async function removeAdmin(id: string) {
 
 export type ShopRow = {
   id: string; slug: string; name: string; category: string | null; loyalty: number; has_logo: number
-  orders_today: number; last_order: number | null
+  orders_today: number; last_order: number | null; org_id: string | null; org_name: string | null
 }
 export const listShops = () => q<ShopRow>(
-  `select s.id, s.slug, s.name, c.name as category, s.loyalty, s.logo is not null as has_logo,
+  `select s.id, s.slug, s.name, c.name as category, m.loyalty, m.logo is not null as has_logo, s.org_id,
+     case when s.org_id is not null then m.name end as org_name,
      (select count(*) from orders o where o.shop_id = s.id and o.created_at > ?1) as orders_today,
      (select max(created_at) from orders o where o.shop_id = s.id) as last_order
-   from shops s left join categories c on c.id = s.category_id order by s.name`, [Date.now() - 86_400_000])
+   from shops s join shops m on m.id = coalesce(s.org_id, s.id) left join categories c on c.id = m.category_id
+   order by m.name, s.org_id is not null, s.name`, [Date.now() - 86_400_000])

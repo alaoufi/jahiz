@@ -8,6 +8,8 @@ export type Shop = {
   lat: number | null; lng: number | null; welcome: string | null
   loyalty: number; reward: string | null; loyalty_days: number | null
   category_id: string | null; has_logo: number; own_ready: string | null
+  /** org: المنشأة (نفسه إن كان رئيسيًا). org_id: موجود للفروع فقط، وbranch_name اسم الفرع */
+  org: string; org_id: string | null; branch_name: string
 }
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
@@ -16,7 +18,7 @@ export type BoardOrder = {
 }
 export type CustomerOrder = {
   id: string; number: number; label: string; token: string; status: Status; card_id: string | null; remind_count: number
-  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number; ready_text: string | null
+  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number; ready_text: string | null; org_id: string
 }
 export type Card = {
   id: string; shop_id: string; token: string; stamps: number; google_saved: number; stamps_since: number | null
@@ -70,11 +72,17 @@ export async function rateOrder(orderId: string, stars: number, note: string | n
      on conflict (order_id) do nothing returning order_id`, [orderId, stars, note, at])).length > 0
 }
 
+/** الفرع يأخذ هوية منشأته (الاسم والشعار والنشاط والعبارة والولاء)، وله موقعه وترقيمه ودخوله */
+const BRAND = 'shops m on m.id = coalesce(s.org_id, s.id)'
+/** قيمة من إعدادات منشأة المحل ?2 داخل أوامر التحديث */
+const brand = (col: string) => `(select m.${col} from shops s join ${BRAND} where s.id = ?2)`
+
 export async function getShop(id: string) {
   return (await q<Shop>(
-    `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour, lat, lng, welcome, loyalty, reward, loyalty_days,
-       category_id, logo is not null as has_logo, ready_text as own_ready
-     from shops where id = ?1`, [id]))[0] ?? null
+    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, m.stamp_goal, s.late_minutes, s.timezone,
+       s.day_start_hour, s.lat, s.lng, s.welcome, m.loyalty, m.reward, m.loyalty_days,
+       m.category_id, m.logo is not null as has_logo, m.ready_text as own_ready
+     from shops s join ${BRAND} where s.id = ?1`, [id]))[0] ?? null
 }
 
 /** موقع المحل ورسالة الترحيب: تظهر على شاشة قفل الآيفون إذا اقترب صاحب البطاقة من المحل */
@@ -86,11 +94,11 @@ export function cleanPlace(v: Record<string, unknown>) {
   return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, welcome: welcome || null }
 }
 
-export async function setPlace(shopId: string, p: { lat: number | null; lng: number | null; welcome: string | null }, at = Date.now()) {
+export async function setPlace(shopId: string, p: { lat: number | null; lng: number | null; welcome: string | null }, at = Date.now(), org = shopId) {
   await batch([
     [`update shops set lat = ?2, lng = ?3, welcome = ?4 where id = ?1`, [shopId, p.lat, p.lng, p.welcome]],
     // البطاقات المحفوظة تأخذ الموقع الجديد عند تحديثها التالي
-    [`update cards set apple_updated = ?2 where shop_id = ?1`, [shopId, at]],
+    [`update cards set apple_updated = ?2 where shop_id = ?1`, [org, at]],
   ])
 }
 
@@ -128,11 +136,11 @@ export async function listBoard(shop: Shop) {
         (?2 - o.created_at) / 1000 as waited, (?2 - o.ready_at) / 1000 as ready_for,
         (?2 - o.picked_at) / 1000 as picked_for,
         o.card_id is not null as linked,
-        case when s.loyalty = 0 then null
-          when s.loyalty_days is not null and c.stamps_since < ?2 - s.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
+        case when m.loyalty = 0 then null
+          when m.loyalty_days is not null and c.stamps_since < ?2 - m.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
         (coalesce(c.google_saved, 0)
           or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
-      from orders o join shops s on s.id = o.shop_id left join cards c on c.id = o.card_id
+      from orders o join shops s on s.id = o.shop_id join ${BRAND} left join cards c on c.id = o.card_id
       where o.shop_id = ?1 and (o.status in ('preparing', 'ready')
         or (o.status = 'picked_up' and o.business_day = ?3))
       order by o.status = 'picked_up', o.business_day, o.number`, [shop.id, now, businessDay(shop, now)]],
@@ -149,7 +157,7 @@ export async function listBoard(shop: Shop) {
 }
 
 /** داخل تحديث cards: هل انتهت مدة الأختام؟ (?2 المحل، ?3 الوقت الآن) */
-const EXPIRED = `coalesce(stamps_since < ?3 - (select loyalty_days from shops where id = ?2) * 86400000, 0)`
+const EXPIRED = `coalesce(stamps_since < ?3 - ${brand('loyalty_days')} * 86400000, 0)`
 
 export type Action = 'ready' | 'remind' | 'pickup' | 'cancel' | 'redeem'
 
@@ -173,32 +181,33 @@ export async function act(shopId: string, orderId: string, action: Action) {
           stamps = case when ${EXPIRED} then 1 else stamps + 1 end,
           stamps_since = case when ${EXPIRED} or stamps = 0 or stamps_since is null then ?3 else stamps_since end
         where id = (select card_id from orders where ${own} and status = 'ready')
-          and (select loyalty from shops where id = ?2) = 1`, [...p, now]],
+          and ${brand('loyalty')} = 1`, [...p, now]],
       [`update orders set status = 'picked_up', picked_at = ?3 where ${own} and status = 'ready' returning id`, [...p, now]],
     ]))[1].length > 0
     case 'redeem': return (await q(
-      `update cards set stamps = stamps - (select stamp_goal from shops where id = ?2),
-         stamps_since = case when stamps = (select stamp_goal from shops where id = ?2) then null else stamps_since end
+      `update cards set stamps = stamps - ${brand('stamp_goal')},
+         stamps_since = case when stamps = ${brand('stamp_goal')} then null else stamps_since end
        where id = (select card_id from orders where ${own} and status in ('preparing', 'ready'))
-         and (select loyalty from shops where id = ?2) = 1 and not ${EXPIRED}
-         and stamps >= (select stamp_goal from shops where id = ?2) returning id`, [...p, now])).length > 0
+         and ${brand('loyalty')} = 1 and not ${EXPIRED}
+         and stamps >= ${brand('stamp_goal')} returning id`, [...p, now])).length > 0
   }
 }
 
 export async function linkCard(shopId: string, orderId: string, cardToken: string) {
   return (await q(
-    `update orders set card_id = (select id from cards where token = ?3 and shop_id = ?2)
+    `update orders set card_id = (select id from cards where token = ?3 and shop_id = ${brand('id')})
      where id = ?1 and shop_id = ?2 and status in ('preparing', 'ready')
-       and exists (select 1 from cards where token = ?3 and shop_id = ?2) returning id`,
+       and exists (select 1 from cards where token = ?3 and shop_id = ${brand('id')}) returning id`,
     [orderId, shopId, cardToken])).length > 0
 }
 
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
-       s.name as shop_name, s.stamp_goal, s.loyalty, s.reward, s.loyalty_days, s.logo is not null as has_logo, s.timezone, s.day_start_hour,
-       coalesce(s.ready_text, (select ready_text from categories where id = s.category_id)) as ready_text
-     from orders o join shops s on s.id = o.shop_id where ${where}`, [value])
+       m.name as shop_name, m.stamp_goal, m.loyalty, m.reward, m.loyalty_days, m.logo is not null as has_logo, m.id as org_id,
+       s.timezone, s.day_start_hour,
+       coalesce(m.ready_text, (select ready_text from categories where id = m.category_id)) as ready_text
+     from orders o join shops s on s.id = o.shop_id join ${BRAND} where ${where}`, [value])
   if (!row) return null
   const { business_day, timezone, day_start_hour, ...order } = row
   const open = order.status === 'preparing' || order.status === 'ready'
@@ -212,14 +221,14 @@ export const latestOrder = (cardId: string) =>
 
 const CARD = 'id, shop_id, token, stamps, google_saved, stamps_since'
 
-/** أول جوال يمسح الرمز يأخذ الطلب. من يمسحه بعده يرى الحالة فقط. */
+/** أول جوال يمسح الرمز يأخذ الطلب. من يمسحه بعده يرى الحالة فقط. البطاقة للمنشأة، فتصلح في كل فروعها */
 export async function claim(order: CustomerOrder, deviceId: string) {
   const [, , rows] = await batch([
     [`insert into cards (id, shop_id, device_id, token) values (?1, ?2, ?3, ?4)
-      on conflict (shop_id, device_id) do nothing`, [crypto.randomUUID(), order.shop_id, deviceId, newToken()]],
+      on conflict (shop_id, device_id) do nothing`, [crypto.randomUUID(), order.org_id, deviceId, newToken()]],
     [`update orders set card_id = (select id from cards where shop_id = ?2 and device_id = ?3)
-      where id = ?1 and card_id is null and status in ('preparing', 'ready')`, [order.id, order.shop_id, deviceId]],
-    [`select ${CARD} from cards where shop_id = ?1 and device_id = ?2`, [order.shop_id, deviceId]],
+      where id = ?1 and card_id is null and status in ('preparing', 'ready')`, [order.id, order.org_id, deviceId]],
+    [`select ${CARD} from cards where shop_id = ?1 and device_id = ?2`, [order.org_id, deviceId]],
   ])
   return rows[0] as Card
 }
@@ -268,5 +277,9 @@ export async function setProfile(shopId: string, p: { name: string; category: st
   ])
 }
 export async function getLogo(shopId: string) {
-  return (await q<{ logo: string | null }>('select logo from shops where id = ?1', [shopId]))[0]?.logo ?? null
+  return (await q<{ logo: string | null }>(`select m.logo from shops s join ${BRAND} where s.id = ?1`, [shopId]))[0]?.logo ?? null
 }
+
+/** مواقع المنشأة وفروعها (حتى 10، حد بطاقة أبل) */
+export const orgPlaces = (org: string) => q<{ lat: number; lng: number; welcome: string | null }>(
+  'select lat, lng, welcome from shops where (id = ?1 or org_id = ?1) and lat is not null limit 10', [org])

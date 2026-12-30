@@ -11,7 +11,8 @@ const minutes = (s: number) => {
 }
 
 type Props = {
-  shop: { late: number; goal: number; profile: { id: string; name: string; logo: number } }; initial: BoardOrder[]
+  shop: { late: number; goal: number; branch: string | null; located: boolean; profile: { id: string; name: string; logo: number } }
+  initial: BoardOrder[]
 }
 export default function Board({ shop, initial }: Props) {
   const [orders, setOrders] = useState(initial)
@@ -87,11 +88,12 @@ export default function Board({ shop, initial }: Props) {
     <main className="board">
       <header className="top">
         {shop.profile.logo && <img className="logo" src={`/api/logo/${shop.profile.id}?v=${shop.profile.logo}`} alt="" />}
-        <h1>{shop.profile.name}</h1>
+        <h1>{shop.profile.name}{shop.branch && <small> · {shop.branch}</small>}</h1>
         <a href="/shop/settings">إدارة المحل</a>
         <button onClick={async () => { await api('/api/logout', {}).catch(() => {}); location.href = '/login' }}>خروج</button>
       </header>
       {error && <p className="offline" role="alert">{error}</p>}
+      <Locate located={shop.located} />
       <div className="lanes">
         <section>
           <h2>تنتظر التسليم <span>{preparing.length}</span></h2>
@@ -229,3 +231,29 @@ function Scanner({ onCode, onError }: { onCode: (code: string) => void; onError:
   return <video ref={video} muted playsInline />
 }
 
+
+/** أول مرة: يُطلب تحديد موقع المحل أو الفرع من جهاز المحل نفسه، بضغطة واحدة */
+function Locate({ located }: { located: boolean }) {
+  const [state, setState] = useState<'ask' | 'busy' | 'done' | 'hidden'>(located ? 'hidden' : 'ask')
+  const [note, setNote] = useState('')
+  useEffect(() => { if (!located && sessionStorage.getItem('rinn-locate-later')) setState('hidden') }, [located])
+  if (state === 'hidden') return null
+  if (state === 'done') return <p className="locate" role="status">تم حفظ موقع المحل ✓</p>
+  return (
+    <div className="locate">
+      <span>{note || 'حدّد موقع المحل الآن (وأنت داخله) ليظهر الترحيب للعملاء القريبين.'}</span>
+      <span>
+        <button className="btn go" disabled={state === 'busy'} onClick={() => {
+          if (!navigator.geolocation) return setNote('المتصفح لا يدعم تحديد الموقع.')
+          setState('busy')
+          navigator.geolocation.getCurrentPosition(async (p) => {
+            try { await api('/api/shop/place', { lat: p.coords.latitude, lng: p.coords.longitude }); setState('done') }
+            catch (e) { setNote(e instanceof ApiError ? e.message : 'تعذّر الحفظ.'); setState('ask') }
+          }, () => { setNote('اسمح للمتصفح بالوصول للموقع، أو حدده لاحقًا من «إدارة المحل».'); setState('ask') },
+          { enableHighAccuracy: true, timeout: 15000 })
+        }}>تحديد</button>
+        <button className="btn quiet" onClick={() => { sessionStorage.setItem('rinn-locate-later', '1'); setState('hidden') }}>لاحقًا</button>
+      </span>
+    </div>
+  )
+}

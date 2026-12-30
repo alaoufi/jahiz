@@ -143,3 +143,7 @@ dialog::backdrop { background: rgb(22 48 43 / .72); }
 .set-form { display: grid; gap: 10px; background: var(--paper); border-radius: 16px; padding: 14px; }
 .set-form input, .set-form select { background: #fff !important; }
 .set p.error { color: var(--stop); }
+.shops li.branch { margin-inline-start: 22px; background: #fff; border: 1.5px dashed var(--line); }
+.locate { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: #fff4d6; color: var(--ink); padding: 10px 16px; font-weight: 600; }
+.locate .btn { width: auto; padding: 8px 14px; min-height: 0; }
+.top h1 small { font-size: 14px; font-weight: 600; color: #cde8dc; }

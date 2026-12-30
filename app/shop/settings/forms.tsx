@@ -22,17 +22,24 @@ export type SettingsProps = {
 }
 
 /** إدارة المحل: بيانات المحل وعباراته، وبطاقة الولاء، والموقع */
-export default function ShopSettings({ shop: initial, categories }: SettingsProps) {
+export default function ShopSettings({ shop: initial, categories, branch }: SettingsProps & { branch: string | null }) {
   const [shop, setShop] = useState(initial)
   return (
     <main className="admin">
       <header className="top">
-        <h1>إدارة المحل</h1>
+        <h1>{branch ? `إدارة ${branch}` : 'إدارة المحل'}</h1>
         <a href="/shop">← شاشة الطلبات</a>
       </header>
       <div className="cards">
-        <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />
-        <LoyaltyForm loyalty={shop.loyalty} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />
+        {branch ? (
+          <section className="set">
+            <h2>{shop.profile.name}</h2>
+            <p>هذا فرع. الشعار والاسم والنشاط وعبارة الجاهزية وبطاقة الولاء تُدار من حساب المنشأة الرئيسية، والأختام تُحسب في كل الفروع.</p>
+          </section>
+        ) : <>
+          <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />
+          <LoyaltyForm loyalty={shop.loyalty} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />
+        </>}
         <PlaceForm name={shop.profile.name} place={shop.place} onSaved={(place) => setShop({ ...shop, place })} />
       </div>
     </main>
