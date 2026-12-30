@@ -55,7 +55,7 @@ export async function googleObject(cardId: string) {
   const current = order && order.status !== 'expired' ? order : null
   return {
     id: objectId(cardId), classId: classId(card.shop_id), state: 'ACTIVE',
-    logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رن') },
+    logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رٌنْ RINN') },
     cardTitle: text(card.shop_name),
     subheader: text(current ? 'رقم الطلب' : 'بطاقة الأختام'),
     header: text(current ? current.label : `${card.stamps} من ${card.stamp_goal}`),
