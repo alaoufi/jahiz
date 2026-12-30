@@ -1,7 +1,7 @@
 import { createSign } from 'node:crypto'
 import { q } from './db'
 import { appUrl } from './env'
-import { statusText } from './message'
+import { shortStatus } from './message'
 import { getCard, latestOrder } from './store'
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1'
@@ -35,7 +35,7 @@ async function accessToken() {
   return token.value
 }
 
-async function call(method: 'POST' | 'PATCH', path: string, data: unknown) {
+async function call(method: 'POST' | 'PATCH' | 'PUT', path: string, data: unknown) {
   const res = await fetch(`${API}/${path}`, {
     method, body: JSON.stringify(data), signal: AbortSignal.timeout(8000),
     headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
@@ -46,23 +46,48 @@ async function call(method: 'POST' | 'PATCH', path: string, data: unknown) {
 
 const text = (value: string) => ({ defaultValue: { language: 'ar', value } })
 
+const COLORS: Record<string, string> = { ready: '#0B8F4D', picked_up: '#4A5A56', cancelled: '#4A5A56' }
+
+/** شكل البطاقة: الشعار، واسم المحل، ورقم الطلب كبيرًا، وتحته سطر بالحالة والأختام */
 export async function googleObject(cardId: string) {
   const card = (await getCard(cardId))!
   const order = await latestOrder(cardId)
+  const current = order && order.status !== 'expired' ? order : null
   return {
     id: objectId(cardId), classId: classId(card.shop_id), state: 'ACTIVE',
+    logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رن') },
     cardTitle: text(card.shop_name),
-    header: text(order ? statusText(order) : 'لا يوجد طلب حالي'),
-    hexBackgroundColor: order?.status === 'ready' ? '#0B8F4D' : '#16302B',
-    textModulesData: [{ id: 'stamps', header: 'الأختام', body: `${card.stamps} من ${card.stamp_goal}` }],
-    barcode: { type: 'QR_CODE', value: card.token },
+    subheader: text(current ? 'رقم الطلب' : 'بطاقة الأختام'),
+    header: text(current ? current.label : `${card.stamps} من ${card.stamp_goal}`),
+    hexBackgroundColor: (current && COLORS[current.status]) ?? '#16302B',
+    textModulesData: [
+      { id: 'status', header: 'الحالة', body: current ? shortStatus(current) : 'لا يوجد طلب حالي' },
+      { id: 'stamps', header: 'الأختام', body: `${card.stamps} من ${card.stamp_goal}` },
+    ],
+    barcode: { type: 'QR_CODE', value: card.token, alternateText: 'اعرضه عند الكاشير لإضافة الختم' },
   }
+}
+
+/** صف الحالة والأختام على وجه البطاقة نفسها، لا داخل التفاصيل فقط */
+const field = (id: string) => ({ firstValue: { fields: [{ fieldPath: `object.textModulesData['${id}']` }] } })
+const shopClass = (id: string) => ({
+  id,
+  classTemplateInfo: { cardTemplateOverride: { cardRowTemplateInfos: [
+    { twoItems: { startItem: field('status'), endItem: field('stamps') } },
+  ] } },
+})
+const classesReady = new Set<string>()
+async function ensureClass(id: string) {
+  if (classesReady.has(id)) return
+  const made = await call('POST', 'genericClass', shopClass(id))
+  if (made.status === 404) throw new Error('Google Wallet issuer not found')
+  if (made.status === 409) await call('PUT', `genericClass/${id}`, shopClass(id))
+  classesReady.add(id)
 }
 
 export async function googleSaveUrl(cardId: string) {
   const object = await googleObject(cardId)
-  const made = await call('POST', 'genericClass', { id: object.classId })
-  if (made.status === 404) throw new Error('Google Wallet issuer not found')
+  await ensureClass(object.classId)
   const inserted = await call('POST', 'genericObject', object)
   if (inserted.status === 409) await call('PATCH', `genericObject/${object.id}`, object)
 
@@ -75,6 +100,7 @@ export async function googleSaveUrl(cardId: string) {
 /** يحدّث البطاقة، ويرسل تنبيهًا عند الجاهزية فقط (حد Google هو 3 تنبيهات لكل بطاقة في اليوم) */
 export async function syncGoogle(cardId: string, notify?: { id: string; title: string; body: string }) {
   const object = await googleObject(cardId)
+  await ensureClass(object.classId).catch(() => {}) // البطاقات القديمة تأخذ الشكل الجديد مع أول تحديث
   const res = await call('PATCH', `genericObject/${object.id}`, object)
   if (res.status === 404) return // العميل لم يطلب بطاقة Google أصلًا
   if (notify) {
