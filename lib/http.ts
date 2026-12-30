@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { DEVICE_COOKIE, SESSION_COOKIE, readSession } from './auth'
+import { DEVICE_COOKIE, SESSION_COOKIE, readSession, ADMIN_COOKIE, readAdminSession } from './auth'
 
 export const fail = (status: number, error: string) => Response.json({ error }, { status })
 export const sessionShop = async () => readSession((await cookies()).get(SESSION_COOKIE)?.value)
@@ -14,3 +14,4 @@ export async function body(req: Request): Promise<Record<string, unknown>> {
 }
 export const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 export const isUuid = (v: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v)
+export const adminSessionId = async () => readAdminSession((await cookies()).get(ADMIN_COOKIE)?.value)

@@ -1,0 +1,186 @@
+'use client'
+import { useState } from 'react'
+import type { Admin, ShopRow } from '@/lib/admin'
+import { api } from '../client'
+
+type Category = { id: string; name: string; ready_text: string | null }
+const form = (e: React.FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget))
+
+function useAction<T>(url: string, apply: (r: T) => void) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async (data: object, then?: () => void) => {
+    setBusy(true); setError('')
+    try { apply(await api<T>(url, data)); then?.() } catch (e) { setError((e as Error).message) }
+    setBusy(false)
+  }
+  return { error, busy, run }
+}
+
+export function AdminLogin({ first }: { first: boolean }) {
+  const [error, setError] = useState('')
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setError('')
+    try { await api('/api/admin/login', form(e)); location.reload() } catch (err) { setError((err as Error).message) }
+  }
+  return (
+    <form className="form" onSubmit={submit}>
+      <h1>الإدارة العامة</h1>
+      {first && <p>أول دخول: أنشئ حساب المشرف الأول بمفتاح الإدارة. بعدها يدخل كل عضو باسمه وكلمة مروره.</p>}
+      {first && <label>مفتاح الإدارة<input name="key" type="password" dir="ltr" autoComplete="off" required /></label>}
+      {first && <label>اسمك<input name="name" maxLength={60} required /></label>}
+      <label>اسم المستخدم<input name="username" dir="ltr" autoCapitalize="none" autoComplete="username" required /></label>
+      <label>كلمة المرور{first && <small>8 أحرف على الأقل</small>}
+        <input name="password" type="password" dir="ltr" minLength={first ? 8 : undefined} autoComplete={first ? 'new-password' : 'current-password'} required /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn">{first ? 'إنشاء المشرف والدخول' : 'دخول'}</button>
+    </form>
+  )
+}
+
+export default function Dashboard({ tab, me, rights, shops, categories, members }: {
+  tab: 'shops' | 'categories' | 'members'; me: Admin & { roleName: string }
+  rights: { categories: boolean; members: boolean }
+  shops: ShopRow[]; categories: Category[]; members: Admin[]
+}) {
+  return (
+    <main className="admin">
+      <header className="top">
+        <h1>الإدارة العامة</h1>
+        <span className="who">{me.name} · {me.roleName}</span>
+        <button onClick={async () => { await api('/api/admin/logout', {}); location.reload() }}>خروج</button>
+      </header>
+      <nav className="tabs">
+        <a href="/admin" aria-current={tab === 'shops' ? 'page' : undefined}>المحلات</a>
+        {rights.categories && <a href="/admin?tab=categories" aria-current={tab === 'categories' ? 'page' : undefined}>الأنشطة</a>}
+        {rights.members && <a href="/admin?tab=members" aria-current={tab === 'members' ? 'page' : undefined}>الأعضاء</a>}
+      </nav>
+      <div className="cards">
+        {tab === 'shops' && <Shops initial={shops} categories={categories} />}
+        {tab === 'categories' && <Categories initial={categories} />}
+        {tab === 'members' && <Members initial={members} me={me.id} />}
+      </div>
+    </main>
+  )
+}
+
+const ago = (t: number | null) => {
+  if (!t) return 'لا طلبات بعد'
+  const d = Math.floor((Date.now() - t) / 86_400_000)
+  return d < 1 ? 'آخر طلب اليوم' : `آخر طلب منذ ${d} يوم`
+}
+
+function Shops({ initial, categories }: { initial: ShopRow[]; categories: Category[] }) {
+  const [shops, setShops] = useState(initial)
+  const [edit, setEdit] = useState<ShopRow | 'new' | null>(null)
+  const { error, busy, run } = useAction<{ shops: ShopRow[] }>('/api/admin/shops', (r) => setShops(r.shops))
+  const current = edit === 'new' ? null : edit
+  return (
+    <section className="set">
+      <h2>المحلات <small>({shops.length})</small></h2>
+      {edit ? (
+        <form key={current?.id ?? 'new'} className="set-form" onSubmit={(e) => { e.preventDefault(); void run({ ...form(e), id: current?.id }, () => setEdit(null)) }}>
+          <h3>{current ? `تعديل «${current.name}»` : 'محل جديد'}</h3>
+          <label>اسم المحل<input name="name" maxLength={60} defaultValue={current?.name} required /></label>
+          {!current && <label>رمز المحل<small>للدخول، بالإنجليزي مثل qahwa-1</small>
+            <input name="slug" dir="ltr" autoCapitalize="none" pattern="[A-Za-z0-9\-]{2,60}" required /></label>}
+          <label>النشاط<select name="category" defaultValue={categories.find((c) => c.name === current?.category)?.id ?? ''}>
+            <option value="">بلا نشاط</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+          <label>كلمة مرور المحل<small>{current ? 'اتركها فارغة لتبقى كما هي' : '4 أحرف على الأقل'}</small>
+            <input name="password" type="password" dir="ltr" minLength={4} autoComplete="new-password" required={!current} /></label>
+          <label>ساعة بداية اليوم<small>عندها يعود الترقيم إلى 1</small>
+            <input name="dayStart" type="number" min={0} max={23} defaultValue={5} required /></label>
+          <label>دقائق حتى يُعد الطلب متأخرًا<input name="late" type="number" min={1} max={600} defaultValue={15} required /></label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn go" disabled={busy}>حفظ</button>
+          <button type="button" className="btn quiet" onClick={() => setEdit(null)}>إلغاء</button>
+        </form>
+      ) : <button className="btn go" onClick={() => setEdit('new')}>+ محل جديد</button>}
+      <ul className="shops">
+        {shops.map((s) => (
+          <li key={s.id}>
+            {s.has_logo ? <img src={`/api/logo/${s.id}`} alt="" /> : <span className="ph" aria-hidden>🏪</span>}
+            <span><b>{s.name}</b><small dir="auto">{s.slug} · {s.category ?? 'بلا نشاط'} · {s.orders_today} طلب اليوم · {ago(s.last_order)}{s.loyalty ? ' · ولاء ✓' : ''}</small></span>
+            <button className="btn quiet" onClick={() => setEdit(s)}>تعديل</button>
+          </li>
+        ))}
+        {!shops.length && <li>لا توجد محلات بعد.</li>}
+      </ul>
+    </section>
+  )
+}
+
+function Categories({ initial }: { initial: Category[] }) {
+  const [list, setList] = useState(initial)
+  const { error, busy, run } = useAction<{ categories: Category[] }>('/api/admin/categories', (r) => setList(r.categories))
+  return (
+    <section className="set">
+      <h2>الأنشطة</h2>
+      <p>يختار كل محل نشاطه منها. عبارة الجاهزية تظهر للعميل، ويمكن للمحل تغييرها لنفسه.</p>
+      <form className="set-form" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget; void run(form(e), () => f.reset()) }}>
+        <label>نشاط جديد<input name="name" maxLength={40} placeholder="مثل: مطعم، مقهى، حلاق" required /></label>
+        <label>عبارة الجاهزية<small>فارغة تعني «طلبك جاهز»</small>
+          <input name="readyText" maxLength={40} list="ready-ideas" placeholder="طلبك جاهز" /></label>
+        <datalist id="ready-ideas">
+          <option value="طلبك جاهز" /><option value="تفضل، جاء دورك" /><option value="حان موعد استلامك" /><option value="سيارتك جاهزة" />
+        </datalist>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn go" disabled={busy}>إضافة</button>
+      </form>
+      <ul className="cats">
+        {list.map((c) => (
+          <li key={c.id}><span>{c.name}<small> · {c.ready_text ?? 'طلبك جاهز'}</small></span>
+            <button type="button" className="btn quiet" onClick={() => {
+              const t = prompt(`عبارة الجاهزية لـ«${c.name}» (فارغة = طلبك جاهز)`, c.ready_text ?? '')
+              if (t !== null) void run({ id: c.id, readyText: t })
+            }}>تعديل</button>
+            <button type="button" className="btn quiet"
+              onClick={() => { if (confirm(`حذف «${c.name}»؟ المحلات التي اختارته تصبح بلا نشاط.`)) void run({ remove: c.id }) }}>حذف</button>
+          </li>
+        ))}
+        {!list.length && <li>لا توجد أنشطة بعد.</li>}
+      </ul>
+    </section>
+  )
+}
+
+function Members({ initial, me }: { initial: Admin[]; me: string }) {
+  const [list, setList] = useState(initial)
+  const [edit, setEdit] = useState<Admin | 'new' | null>(null)
+  const { error, busy, run } = useAction<{ members: Admin[] }>('/api/admin/members', (r) => setList(r.members))
+  const current = edit === 'new' ? null : edit
+  return (
+    <section className="set">
+      <h2>الأعضاء</h2>
+      <p><b>المشرف:</b> كل الصلاحيات (المحلات والأنشطة والأعضاء). <b>المشغّل:</b> المحلات فقط.</p>
+      {edit ? (
+        <form key={current?.id ?? 'new'} className="set-form" onSubmit={(e) => { e.preventDefault(); void run({ ...form(e), id: current?.id }, () => setEdit(null)) }}>
+          <h3>{current ? `تعديل «${current.name}»` : 'عضو جديد'}</h3>
+          <label>الاسم<input name="name" maxLength={60} defaultValue={current?.name} required /></label>
+          {!current && <label>اسم المستخدم<small>بالإنجليزي، للدخول</small>
+            <input name="username" dir="ltr" autoCapitalize="none" pattern="[A-Za-z0-9._\-]{3,30}" required /></label>}
+          <label>الدور<select name="role" defaultValue={current?.role ?? 'operator'}>
+            <option value="operator">مشغّل</option><option value="supervisor">مشرف</option>
+          </select></label>
+          <label>كلمة المرور<small>{current ? 'اتركها فارغة لتبقى كما هي' : '8 أحرف على الأقل'}</small>
+            <input name="password" type="password" dir="ltr" minLength={8} autoComplete="new-password" required={!current} /></label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn go" disabled={busy}>حفظ</button>
+          <button type="button" className="btn quiet" onClick={() => setEdit(null)}>إلغاء</button>
+        </form>
+      ) : <button className="btn go" onClick={() => setEdit('new')}>+ عضو جديد</button>}
+      {!edit && error && <p className="error" role="alert">{error}</p>}
+      <ul className="cats">
+        {list.map((a) => (
+          <li key={a.id}><span>{a.name}<small dir="auto"> · {a.username} · {a.role === 'supervisor' ? 'مشرف' : 'مشغّل'}{a.id === me ? ' (أنت)' : ''}</small></span>
+            <button type="button" className="btn quiet" onClick={() => setEdit(a)}>تعديل</button>
+            {a.id !== me && <button type="button" className="btn quiet"
+              onClick={() => { if (confirm(`حذف «${a.name}»؟`)) void run({ remove: a.id }) }}>حذف</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

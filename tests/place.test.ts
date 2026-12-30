@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 process.env.LOCAL_DB = ':memory:'
 const { q } = await import('../lib/db')
 const s = await import('../lib/store')
-const { parseCoords } = await import('../app/shop/board')
+const { parseCoords } = await import('../app/shop/settings/forms')
 
 test('موقع المحل: التحقق والحفظ والحذف', async () => {
   expect(s.cleanPlace({ lat: 24.7136, lng: 46.6753, welcome: '  حيّاك   الله ' })).toEqual({ lat: 24.7136, lng: 46.6753, welcome: 'حيّاك الله' })

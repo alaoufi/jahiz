@@ -82,3 +82,12 @@ create table if not exists categories (
   ready_text text check (ready_text is null or length(ready_text) between 1 and 40),
   sort integer not null default 0
 );
+create table if not exists admins (
+  id text primary key,
+  username text not null unique,
+  name text not null,
+  password_hash text not null,
+  role text not null check (role in ('supervisor', 'operator')),
+  failed_logins integer not null default 0,
+  locked_until integer not null default 0
+);

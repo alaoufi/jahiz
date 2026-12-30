@@ -49,3 +49,16 @@ export function readSession(value: string | undefined, now = Date.now()) {
   if (!safeEqual(mac, sign('session', `${shopId}.${exp}`))) return null
   return Number(exp) * 1000 > now ? shopId : null
 }
+
+/** جلسة عضو الإدارة العامة: 12 ساعة، بتوقيع مستقل عن جلسة المحل */
+export const ADMIN_COOKIE = 'rinn_admin'
+export const ADMIN_SECONDS = 60 * 60 * 12
+export function makeAdminSession(adminId: string, now = Date.now()) {
+  const body = `${adminId}.${Math.floor(now / 1000) + ADMIN_SECONDS}`
+  return `${body}.${sign('admin', body)}`
+}
+export function readAdminSession(value: string | undefined, now = Date.now()) {
+  const [id, exp, mac] = (value ?? '').split('.')
+  if (!id || !exp || !mac || !safeEqual(mac, sign('admin', `${id}.${exp}`))) return null
+  return Number(exp) * 1000 > now ? id : null
+}
