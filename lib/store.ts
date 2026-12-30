@@ -28,8 +28,18 @@ export function businessDay(shop: { timezone: string; day_start_hour: number }, 
   return new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour - shop.day_start_hour)).toISOString().slice(0, 10)
 }
 
+/** خانات الموقع أُضيفت لاحقًا: إن لم يُطبَّق ملف الترحيل بعد تعمل الصفحات دونها بدل أن تتعطل */
+async function placeQuery<T>(sql: string, params: (string | number | null)[]): Promise<T[]> {
+  try {
+    return await q<T>(sql, params)
+  } catch (e) {
+    if (!/no such column/i.test(String(e))) throw e
+    return q<T>(sql.replace(/(\w+\.)?lat, (\w+\.)?lng, (\w+\.)?welcome/, 'null as lat, null as lng, null as welcome'), params)
+  }
+}
+
 export async function getShop(id: string) {
-  return (await q<Shop>(
+  return (await placeQuery<Shop>(
     `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour, lat, lng, welcome
      from shops where id = ?1`, [id]))[0] ?? null
 }
@@ -166,7 +176,7 @@ export async function cardForDevice(shopId: string, deviceId: string) {
 }
 
 export async function getCard(id: string) {
-  return (await q<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null }>(
+  return (await placeQuery<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null }>(
     `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, s.name as shop_name, s.stamp_goal, s.lat, s.lng, s.welcome
      from cards c join shops s on s.id = c.shop_id where c.id = ?1`, [id]))[0] ?? null
 }
