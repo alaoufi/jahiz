@@ -55,3 +55,15 @@ export const listShops = () => q<ShopRow>(
      (select max(created_at) from orders o where o.shop_id = s.id) as last_order
    from shops s join shops m on m.id = coalesce(s.org_id, s.id) left join categories c on c.id = m.category_id
    order by m.name, s.org_id is not null, s.name`, [Date.now() - 86_400_000])
+
+/** أرقام اللوحة الرئيسية */
+export async function adminStats(now = Date.now()) {
+  const [r] = await q<{ orgs: number; branches: number; today: number; ready_avg: number | null; members: number; categories: number }>(
+    `select (select count(*) from shops where org_id is null) as orgs,
+       (select count(*) from shops where org_id is not null) as branches,
+       (select count(*) from orders where created_at > ?1) as today,
+       (select round(avg((ready_at - created_at) / 60000.0)) from orders where created_at > ?1 and ready_at is not null) as ready_avg,
+       (select count(*) from admins) as members,
+       (select count(*) from categories) as categories`, [now - 86_400_000])
+  return r
+}

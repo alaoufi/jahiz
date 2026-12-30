@@ -38,29 +38,81 @@ export function AdminLogin({ first }: { first: boolean }) {
   )
 }
 
-export default function Dashboard({ tab, me, rights, shops, categories, members }: {
-  tab: 'shops' | 'categories' | 'members'; me: Admin & { roleName: string }
+type Tab = 'home' | 'shops' | 'categories' | 'members'
+type Stats = { orgs: number; branches: number; today: number; ready_avg: number | null; members: number; categories: number }
+
+export default function Dashboard({ tab, me, rights, stats, shops, categories, members }: {
+  tab: Tab; me: Admin & { roleName: string }
   rights: { categories: boolean; members: boolean }
-  shops: ShopRow[]; categories: Category[]; members: Admin[]
+  stats: Stats; shops: ShopRow[]; categories: Category[]; members: Admin[]
 }) {
+  const nav: { id: Tab; label: string; icon: string; show: boolean }[] = [
+    { id: 'home', label: 'الرئيسية', icon: '◧', show: true },
+    { id: 'shops', label: 'المحلات', icon: '🏪', show: true },
+    { id: 'categories', label: 'الأنشطة', icon: '🏷️', show: rights.categories },
+    { id: 'members', label: 'الأعضاء', icon: '👥', show: rights.members },
+  ]
   return (
-    <main className="admin">
-      <header className="top">
-        <h1>الإدارة العامة</h1>
-        <span className="who">{me.name} · {me.roleName}</span>
-        <button onClick={async () => { await api('/api/admin/logout', {}); location.reload() }}>خروج</button>
-      </header>
-      <nav className="tabs">
-        <a href="/admin" aria-current={tab === 'shops' ? 'page' : undefined}>المحلات</a>
-        {rights.categories && <a href="/admin?tab=categories" aria-current={tab === 'categories' ? 'page' : undefined}>الأنشطة</a>}
-        {rights.members && <a href="/admin?tab=members" aria-current={tab === 'members' ? 'page' : undefined}>الأعضاء</a>}
-      </nav>
-      <div className="cards">
+    <div className="dash">
+      <aside className="side">
+        <div className="brand-row"><img src="/icon-192.png" alt="" /><b>رِنّ</b><small>الإدارة العامة</small></div>
+        <nav>
+          {nav.filter((n) => n.show).map((n) => (
+            <a key={n.id} href={n.id === 'home' ? '/admin' : `/admin?tab=${n.id}`} aria-current={tab === n.id ? 'page' : undefined}>
+              <span aria-hidden>{n.icon}</span>{n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="me">
+          <span><b>{me.name}</b><small>{me.roleName}</small></span>
+          <button onClick={async () => { await api('/api/admin/logout', {}); location.reload() }}>خروج</button>
+        </div>
+      </aside>
+      <main className="pane">
+        <h1>{nav.find((n) => n.id === tab)!.label}</h1>
+        {tab === 'home' && <Home stats={stats} shops={shops} rights={rights} />}
         {tab === 'shops' && <Shops initial={shops} categories={categories} />}
         {tab === 'categories' && <Categories initial={categories} />}
         {tab === 'members' && <Members initial={members} me={me.id} />}
+      </main>
+    </div>
+  )
+}
+
+function Home({ stats, shops, rights }: { stats: Stats; shops: ShopRow[]; rights: { categories: boolean; members: boolean } }) {
+  const busy = [...shops].filter((s) => s.orders_today > 0).sort((a, b) => b.orders_today - a.orders_today).slice(0, 5)
+  const tiles = [
+    { label: 'المنشآت', value: stats.orgs, href: '/admin?tab=shops' },
+    { label: 'الفروع', value: stats.branches, href: '/admin?tab=shops' },
+    { label: 'طلبات آخر 24 ساعة', value: stats.today },
+    { label: 'متوسط التجهيز', value: stats.ready_avg == null ? '—' : `${stats.ready_avg} د` },
+    ...(rights.members ? [{ label: 'الأعضاء', value: stats.members, href: '/admin?tab=members' }] : []),
+    ...(rights.categories ? [{ label: 'الأنشطة', value: stats.categories, href: '/admin?tab=categories' }] : []),
+  ]
+  return (
+    <>
+      <div className="tiles">
+        {tiles.map((t) => {
+          const body = <><span className="v">{t.value}</span><span className="l">{t.label}</span></>
+          return t.href ? <a key={t.label} className="tile" href={t.href}>{body}</a> : <div key={t.label} className="tile">{body}</div>
+        })}
       </div>
-    </main>
+      <div className="quick">
+        <a className="btn go" href="/admin?tab=shops&new=1">+ منشأة أو فرع</a>
+        {rights.categories && <a className="btn quiet" href="/admin?tab=categories">+ نشاط</a>}
+        {rights.members && <a className="btn quiet" href="/admin?tab=members">+ عضو</a>}
+      </div>
+      <section className="set">
+        <h2>الأكثر طلبات اليوم</h2>
+        {busy.length ? (
+          <ol className="rank">
+            {busy.map((s) => (
+              <li key={s.id}><span>{s.org_name ? `${s.org_name} · ${s.name}` : s.name}</span><b>{s.orders_today}</b></li>
+            ))}
+          </ol>
+        ) : <p>لا طلبات في آخر 24 ساعة.</p>}
+      </section>
+    </>
   )
 }
 
@@ -72,14 +124,15 @@ const ago = (t: number | null) => {
 
 function Shops({ initial, categories }: { initial: ShopRow[]; categories: Category[] }) {
   const [shops, setShops] = useState(initial)
-  const [edit, setEdit] = useState<ShopRow | 'new' | null>(null)
+  const [edit, setEdit] = useState<ShopRow | 'new' | null>(() =>
+    typeof location !== 'undefined' && new URLSearchParams(location.search).has('new') ? 'new' : null)
   const { error, busy, run } = useAction<{ shops: ShopRow[] }>('/api/admin/shops', (r) => setShops(r.shops))
   const current = edit === 'new' ? null : edit
   const [org, setOrg] = useState('')
   const isBranch = current ? !!current.org_id : !!org
   return (
     <section className="set">
-      <h2>المحلات <small>({shops.length})</small></h2>
+      <h2>{shops.filter((x) => !x.org_id).length} منشأة · {shops.filter((x) => x.org_id).length} فرع</h2>
       {edit ? (
         <form key={current?.id ?? 'new'} className="set-form" onSubmit={(e) => { e.preventDefault(); void run({ ...form(e), id: current?.id }, () => setEdit(null)) }}>
           <h3>{current ? `تعديل «${current.name}»` : 'محل جديد'}</h3>
@@ -125,7 +178,6 @@ function Categories({ initial }: { initial: Category[] }) {
   const { error, busy, run } = useAction<{ categories: Category[] }>('/api/admin/categories', (r) => setList(r.categories))
   return (
     <section className="set">
-      <h2>الأنشطة</h2>
       <p>يختار كل محل نشاطه منها. عبارة الجاهزية تظهر للعميل، ويمكن للمحل تغييرها لنفسه.</p>
       <form className="set-form" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget; void run(form(e), () => f.reset()) }}>
         <label>نشاط جديد<input name="name" maxLength={40} placeholder="مثل: مطعم، مقهى، حلاق" required /></label>
@@ -161,7 +213,6 @@ function Members({ initial, me }: { initial: Admin[]; me: string }) {
   const current = edit === 'new' ? null : edit
   return (
     <section className="set">
-      <h2>الأعضاء</h2>
       <p><b>المشرف:</b> كل الصلاحيات (المحلات والأنشطة والأعضاء). <b>المشغّل:</b> المحلات فقط.</p>
       {edit ? (
         <form key={current?.id ?? 'new'} className="set-form" onSubmit={(e) => { e.preventDefault(); void run({ ...form(e), id: current?.id }, () => setEdit(null)) }}>
