@@ -18,7 +18,8 @@ create table if not exists shops (
   logo text,
   category_id text,
   ready_text text check (ready_text is null or length(ready_text) between 1 and 40),
-  org_id text references shops(id)
+  org_id text references shops(id),
+  loyalty_off integer not null default 0
 );
 create table if not exists counters (
   shop_id text not null references shops(id) on delete cascade,

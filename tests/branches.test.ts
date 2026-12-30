@@ -38,3 +38,18 @@ test('الفروع: هوية المنشأة وولاؤها، وبطاقة واح
   await q(`update shops set logo = 'data:image/png;base64,AA==' where id = 'hq'`)
   expect(await s.getLogo('b1')).toBe('data:image/png;base64,AA==')
 })
+
+test('الولاء لفروع مختارة: الفرع المستثنى لا يضيف ختمًا ولا يعرض الأختام', async () => {
+  await q(`insert into shops (id, slug, name, password_hash, loyalty, stamp_goal) values ('o2', 'o2', 'مقهى', 'x', 1, 5)`)
+  await q(`insert into shops (id, slug, name, password_hash, org_id) values ('o2b', 'o2b', 'فرع المطار', 'x', 'o2')`)
+  await s.setLoyaltyBranches('o2', ['o2b', 'not-mine'])
+  expect((await s.orgBranches('o2')).map((b) => [b.name, b.loyalty_off])).toEqual([['مقهى', 0], ['فرع المطار', 1]])
+  const shop = (await s.getShop('o2b'))!
+  const o = await s.createOrder(shop, Date.now())
+  const order = (await s.getOrder(o.token))!
+  expect(order.loyalty).toBe(0)
+  const card = await s.claim(order, 'phone-9')
+  await s.act('o2b', order.id, 'ready'); await s.act('o2b', order.id, 'pickup')
+  expect((await s.getCard(card.id))!.stamps).toBe(0)
+  expect((await s.listBoard(shop))[0].stamps).toBeNull()
+})

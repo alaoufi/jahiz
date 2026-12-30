@@ -188,3 +188,6 @@ a.tile:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgb(22 48 43 
   .side .me small { display: none; }
   .brand-row small { display: none; }
 }
+.branches { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.branches legend { font-weight: 700; padding: 0 6px; }
+.branches legend small { color: var(--soft); font-weight: 400; }

@@ -22,7 +22,8 @@ export type SettingsProps = {
 }
 
 /** إدارة المحل: بيانات المحل وعباراته، وبطاقة الولاء، والموقع */
-export default function ShopSettings({ shop: initial, categories, branch }: SettingsProps & { branch: string | null }) {
+type Branch = { id: string; name: string; main: number; loyalty_off: number }
+export default function ShopSettings({ shop: initial, categories, branch, branches }: SettingsProps & { branch: string | null; branches: Branch[] }) {
   const [shop, setShop] = useState(initial)
   return (
     <main className="admin">
@@ -38,7 +39,7 @@ export default function ShopSettings({ shop: initial, categories, branch }: Sett
           </section>
         ) : <>
           <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />
-          <LoyaltyForm loyalty={shop.loyalty} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />
+          <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />
         </>}
         <PlaceForm name={shop.profile.name} place={shop.place} onSaved={(place) => setShop({ ...shop, place })} />
       </div>
@@ -109,7 +110,8 @@ function ProfileForm({ profile, categories, onSaved }: {
   )
 }
 
-function LoyaltyForm({ loyalty, onSaved }: { loyalty: Loyalty; onSaved: (l: Loyalty) => void }) {
+function LoyaltyForm({ loyalty, branches, onSaved }: { loyalty: Loyalty; branches: Branch[]; onSaved: (l: Loyalty) => void }) {
+  const [off, setOff] = useState(() => new Set(branches.filter((b) => b.loyalty_off).map((b) => b.id)))
   const [on, setOn] = useState(loyalty.on)
   const [goal, setGoal] = useState(String(loyalty.goal))
   const [reward, setReward] = useState(loyalty.reward)
@@ -123,12 +125,22 @@ function LoyaltyForm({ loyalty, onSaved }: { loyalty: Loyalty; onSaved: (l: Loya
         <label>عدد الطلبات<input type="number" inputMode="numeric" min={1} max={20} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
         <label>المكافأة<input value={reward} maxLength={60} placeholder={`الطلب ${Number(goal) + 1 || ''} مجاني`} onChange={(e) => setReward(e.target.value)} /></label>
         <label>خلال (أيام)<input type="number" inputMode="numeric" min={1} max={365} value={days} placeholder="بلا حد" onChange={(e) => setDays(e.target.value)} /></label>
+        {branches.length > 1 && (
+          <fieldset className="branches">
+            <legend>الفروع المشاركة<small> · الأختام مشتركة بينها</small></legend>
+            {branches.map((b) => (
+              <label key={b.id} className="switch"><input type="checkbox" checked={!off.has(b.id)} onChange={(e) => {
+                const next = new Set(off); if (e.target.checked) next.delete(b.id); else next.add(b.id); setOff(next)
+              }} /> {b.main ? `${b.name} (الرئيسي)` : b.name}</label>
+            ))}
+          </fieldset>
+        )}
         <p>مثال: بعد {goal || '…'} طلبات يحصل العميل على «{reward || 'طلب مجاني'}»{days ? ` خلال ${days} يومًا` : ''}.</p>
       </>}
       {note && <p role="status"><b>{note}</b></p>}
       <button className="btn go" disabled={busy} onClick={async () => {
         const r = await save<{ loyalty: { on: boolean; goal?: number; reward?: string; days?: number | null } }>(
-          '/api/shop/loyalty', { on, goal: Number(goal), reward, days }, on ? 'تم تفعيل بطاقة الولاء.' : 'تم إيقاف بطاقة الولاء.')
+          '/api/shop/loyalty', { on, goal: Number(goal), reward, days, off: [...off] }, on ? 'تم تفعيل بطاقة الولاء.' : 'تم إيقاف بطاقة الولاء.')
         if (r) onSaved(r.loyalty.on ? { on: true, goal: r.loyalty.goal!, reward: r.loyalty.reward!, days: r.loyalty.days ?? null } : { ...loyalty, on: false })
       }}>حفظ</button>
     </section>

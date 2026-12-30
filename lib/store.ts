@@ -9,7 +9,7 @@ export type Shop = {
   loyalty: number; reward: string | null; loyalty_days: number | null
   category_id: string | null; has_logo: number; own_ready: string | null
   /** org: المنشأة (نفسه إن كان رئيسيًا). org_id: موجود للفروع فقط، وbranch_name اسم الفرع */
-  org: string; org_id: string | null; branch_name: string
+  org: string; org_id: string | null; branch_name: string; loyalty_off: number
 }
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
@@ -79,7 +79,7 @@ const brand = (col: string) => `(select m.${col} from shops s join ${BRAND} wher
 
 export async function getShop(id: string) {
   return (await q<Shop>(
-    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, m.stamp_goal, s.late_minutes, s.timezone,
+    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, s.loyalty_off, m.stamp_goal, s.late_minutes, s.timezone,
        s.day_start_hour, s.lat, s.lng, s.welcome, m.loyalty, m.reward, m.loyalty_days,
        m.category_id, m.logo is not null as has_logo, m.ready_text as own_ready
      from shops s join ${BRAND} where s.id = ?1`, [id]))[0] ?? null
@@ -136,7 +136,7 @@ export async function listBoard(shop: Shop) {
         (?2 - o.created_at) / 1000 as waited, (?2 - o.ready_at) / 1000 as ready_for,
         (?2 - o.picked_at) / 1000 as picked_for,
         o.card_id is not null as linked,
-        case when m.loyalty = 0 then null
+        case when m.loyalty = 0 or s.loyalty_off = 1 then null
           when m.loyalty_days is not null and c.stamps_since < ?2 - m.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
         (coalesce(c.google_saved, 0)
           or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
@@ -181,14 +181,14 @@ export async function act(shopId: string, orderId: string, action: Action) {
           stamps = case when ${EXPIRED} then 1 else stamps + 1 end,
           stamps_since = case when ${EXPIRED} or stamps = 0 or stamps_since is null then ?3 else stamps_since end
         where id = (select card_id from orders where ${own} and status = 'ready')
-          and ${brand('loyalty')} = 1`, [...p, now]],
+          and ${brand('loyalty')} = 1 and (select loyalty_off from shops where id = ?2) = 0`, [...p, now]],
       [`update orders set status = 'picked_up', picked_at = ?3 where ${own} and status = 'ready' returning id`, [...p, now]],
     ]))[1].length > 0
     case 'redeem': return (await q(
       `update cards set stamps = stamps - ${brand('stamp_goal')},
          stamps_since = case when stamps = ${brand('stamp_goal')} then null else stamps_since end
        where id = (select card_id from orders where ${own} and status in ('preparing', 'ready'))
-         and ${brand('loyalty')} = 1 and not ${EXPIRED}
+         and ${brand('loyalty')} = 1 and (select loyalty_off from shops where id = ?2) = 0 and not ${EXPIRED}
          and stamps >= ${brand('stamp_goal')} returning id`, [...p, now])).length > 0
   }
 }
@@ -204,7 +204,7 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
-       m.name as shop_name, m.stamp_goal, m.loyalty, m.reward, m.loyalty_days, m.logo is not null as has_logo, m.id as org_id,
+       m.name as shop_name, m.stamp_goal, m.loyalty * (1 - s.loyalty_off) as loyalty, m.reward, m.loyalty_days, m.logo is not null as has_logo, m.id as org_id,
        s.timezone, s.day_start_hour,
        coalesce(m.ready_text, (select ready_text from categories where id = m.category_id)) as ready_text
      from orders o join shops s on s.id = o.shop_id join ${BRAND} where ${where}`, [value])
@@ -283,3 +283,13 @@ export async function getLogo(shopId: string) {
 /** مواقع المنشأة وفروعها (حتى 10، حد بطاقة أبل) */
 export const orgPlaces = (org: string) => q<{ lat: number; lng: number; welcome: string | null }>(
   'select lat, lng, welcome from shops where (id = ?1 or org_id = ?1) and lat is not null limit 10', [org])
+
+/** فروع المنشأة ومن يشارك منها في الولاء */
+export const orgBranches = (org: string) => q<{ id: string; name: string; main: number; loyalty_off: number }>(
+  'select id, name, org_id is null as main, loyalty_off from shops where id = ?1 or org_id = ?1 order by org_id is not null, name', [org])
+export async function setLoyaltyBranches(org: string, off: string[]) {
+  await batch([
+    ['update shops set loyalty_off = 0 where id = ?1 or org_id = ?1', [org]],
+    ...off.map((id): [string, string[]] => ['update shops set loyalty_off = 1 where id = ?1 and (id = ?2 or org_id = ?2)', [id, org]]),
+  ])
+}
