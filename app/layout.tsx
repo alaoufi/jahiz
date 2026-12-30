@@ -3,7 +3,7 @@ import '@fontsource-variable/alexandria'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'رِنْ RINN', description: 'تنبيه العميل عند جاهزية طلبه',
+  title: 'رِنّ RINN', description: 'تنبيه العميل عند جاهزية طلبه',
   icons: { icon: '/icon-192.png', apple: '/icon-192.png' }, robots: { index: false },
 }
 export const viewport: Viewport = { themeColor: '#16302B', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
