@@ -26,14 +26,15 @@ export function AdminLogin({ first }: { first: boolean }) {
   return (
     <form className="form" onSubmit={submit}>
       <h1>الإدارة العامة</h1>
-      {first && <p>أول دخول: أنشئ حساب المشرف الأول بمفتاح الإدارة. بعدها يدخل كل عضو باسمه وكلمة مروره.</p>}
-      {first && <label>مفتاح الإدارة<input name="key" type="password" dir="ltr" autoComplete="off" required /></label>}
-      {first && <label>اسمك<input name="name" maxLength={60} required /></label>}
-      <label>اسم المستخدم<input name="username" dir="ltr" autoCapitalize="none" autoComplete="username" required /></label>
-      <label>كلمة المرور{first && <small>8 أحرف على الأقل</small>}
+      {first && <p>مرة واحدة فقط: أنشئ حسابك. بعدها تدخل باسم المستخدم وكلمة المرور فقط.</p>}
+      {first && <label>مفتاح الإدارة<small>ADMIN_KEY الذي وضعته في Cloudflare</small>
+        <input name="key" type="password" dir="ltr" autoComplete="off" required /></label>}
+      <label>اسم المستخدم{first && <small>تختاره الآن، بالإنجليزي مثل mohamad</small>}
+        <input name="username" dir="ltr" autoCapitalize="none" autoComplete="username" required /></label>
+      <label>كلمة المرور{first && <small>تختارها الآن، 8 أحرف على الأقل</small>}
         <input name="password" type="password" dir="ltr" minLength={first ? 8 : undefined} autoComplete={first ? 'new-password' : 'current-password'} required /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn">{first ? 'إنشاء المشرف والدخول' : 'دخول'}</button>
+      <button className="btn">{first ? 'إنشاء الحساب والدخول' : 'دخول'}</button>
     </form>
   )
 }
