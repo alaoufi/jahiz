@@ -5,7 +5,7 @@ import { q } from './db'
 import { appUrl } from './env'
 import { adminKey } from './keys'
 import { HEAD } from './google-wallet'
-import { getCard, latestOrder } from './store'
+import { getCard, getLogo, latestOrder } from './store'
 
 // شهادة أبل الوسيطة (Apple WWDR G4، عامة، صالحة حتى 2030-12-10). تُرفق مع كل توقيع.
 const WWDR = `-----BEGIN CERTIFICATE-----
@@ -114,9 +114,12 @@ function sign(manifest: Uint8Array) {
 /** ملف .pkpass: صور البطاقة ووصفها وقائمة بصماتها وتوقيعها، في ملف zip واحد */
 export async function buildPass(cardId: string) {
   const png = await iconPng()
+  const card = (await getCard(cardId))!
+  const shopLogo = await getLogo(card.shop_id)
+  const logo = shopLogo ? new Uint8Array(Buffer.from(shopLogo.slice(shopLogo.indexOf(',') + 1), 'base64')) : png
   const files: Record<string, Uint8Array> = {
     'pass.json': new TextEncoder().encode(JSON.stringify(await passJson(cardId))),
-    'icon.png': png, 'icon@2x.png': png, 'logo.png': png, 'logo@2x.png': png,
+    'icon.png': png, 'icon@2x.png': png, 'logo.png': logo, 'logo@2x.png': logo,
   }
   const manifest = new TextEncoder().encode(JSON.stringify(Object.fromEntries(
     Object.entries(files).map(([name, data]) => [name, createHash('sha1').update(data).digest('hex')]))))

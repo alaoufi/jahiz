@@ -106,3 +106,17 @@ dialog::backdrop { background: rgb(22 48 43 / .72); }
 .pager .stars button:active { transform: scale(1.2); }
 .pager .rate textarea { width: 100%; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: none; }
 .pager .rated { font-weight: 700; }
+.cats { list-style: none; display: grid; gap: 8px; }
+.cats li { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 8px 8px 14px; font-weight: 600; }
+.cats .btn { width: auto; padding: 8px 14px; min-height: 0; }
+.top .logo { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; background: #fff; }
+.set { display: grid; gap: 10px; text-align: start; padding-bottom: 16px; border-bottom: 1.5px solid var(--line); }
+.set h2 { font-size: 19px; font-weight: 800; text-align: center; }
+.set label { display: grid; gap: 4px; font-weight: 600; }
+.set label.switch { display: flex; align-items: center; gap: 10px; }
+.set label.switch input { width: 22px; height: 22px; accent-color: var(--go); }
+.set select { font: inherit; font-size: 16px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.logo-pick { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.logo-pick img, .logo-pick > span { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; background: #fff; display: grid; place-items: center; font-size: 34px; }
+.logo-pick .btn { width: auto; padding: 10px 14px; }
+.pager .brand { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; margin: 0 auto 6px; background: #fff; }

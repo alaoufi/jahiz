@@ -60,7 +60,9 @@ export async function googleObject(cardId: string) {
   const rate = current?.status === 'picked_up' && !(await getRating(current.id))
   return {
     id: objectId(cardId), classId: classId(card.shop_id), state: 'ACTIVE',
-    logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رِنّ RINN') },
+    logo: card.has_logo
+      ? { sourceUri: { uri: `${appUrl()}/api/logo/${card.shop_id}?v=${card.logo_v}` }, contentDescription: text(card.shop_name) }
+      : { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رِنّ RINN') },
     cardTitle: text(card.shop_name),
     subheader: text(current ? `طلب رقم ${current.label}` : 'رِنّ'),
     header: text(current ? HEAD[current.status] : 'لا يوجد طلب حالي'),

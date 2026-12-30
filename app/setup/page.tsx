@@ -24,10 +24,10 @@ export default function Setup() {
         <input name="password" type="password" dir="ltr" minLength={4} autoComplete="new-password" required /></label>
       <label>ساعة بداية اليوم<small>عندها يعود الترقيم إلى 1 (5 تعني 5 فجرًا)</small>
         <input name="dayStart" type="number" min={0} max={23} defaultValue={5} required /></label>
-      <label>عدد الأختام للمكافأة<input name="goal" type="number" min={1} max={100} defaultValue={10} required /></label>
       <label>دقائق حتى يُعد الطلب متأخرًا<input name="late" type="number" min={1} max={600} defaultValue={15} required /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn">حفظ المحل</button>
+      <a className="btn quiet" href="/setup/categories">تصنيف الأنشطة</a>
     </form>
   )
 }

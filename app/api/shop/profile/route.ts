@@ -1,0 +1,16 @@
+import { body, fail, sessionShop, str } from '@/lib/http'
+import { cleanLogo, getShop, setProfile } from '@/lib/store'
+
+/** اسم المحل ونشاطه وشعاره (logo: null يحذفه، وغيابه يبقيه كما هو) */
+export async function POST(req: Request) {
+  const id = await sessionShop()
+  const shop = id && (await getShop(id))
+  if (!shop) return fail(401, 'سجّل الدخول من جديد.')
+  const data = await body(req)
+  const name = str(data.name, 60)
+  if (!name) return fail(400, 'اكتب اسم المحل.')
+  const logo = 'logo' in data ? cleanLogo(data.logo) : undefined
+  if ('logo' in data && logo === undefined) return fail(400, 'الشعار غير مناسب. اختر صورة أصغر.')
+  await setProfile(shop.id, { name, category: str(data.category, 60) || null, logo })
+  return Response.json({ ok: true })
+}

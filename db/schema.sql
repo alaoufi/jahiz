@@ -11,7 +11,12 @@ create table if not exists shops (
   locked_until integer not null default 0,
   lat real check (lat is null or lat between -90 and 90),
   lng real check (lng is null or lng between -180 and 180),
-  welcome text check (welcome is null or length(welcome) between 1 and 80)
+  welcome text check (welcome is null or length(welcome) between 1 and 80),
+  loyalty integer not null default 0,
+  reward text check (reward is null or length(reward) between 1 and 60),
+  loyalty_days integer check (loyalty_days is null or loyalty_days between 1 and 365),
+  logo text,
+  category_id text
 );
 create table if not exists counters (
   shop_id text not null references shops(id) on delete cascade,
@@ -27,6 +32,7 @@ create table if not exists cards (
   stamps integer not null default 0 check (stamps >= 0),
   google_saved integer not null default 0,
   apple_updated integer not null default 0,
+  stamps_since integer,
   unique (shop_id, device_id)
 );
 create table if not exists orders (
@@ -69,3 +75,8 @@ create table if not exists ratings (
   at integer not null
 );
 create index if not exists ratings_shop_idx on ratings(shop_id, at);
+create table if not exists categories (
+  id text primary key,
+  name text not null unique check (length(name) between 1 and 40),
+  sort integer not null default 0
+);

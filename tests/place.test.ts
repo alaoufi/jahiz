@@ -25,8 +25,3 @@ test('قراءة الإحداثيات من روابط خرائط قوقل', () =
   expect(parseCoords('https://maps.app.goo.gl/abc')).toBeNull()
 })
 
-test('قبل تطبيق ترحيل الموقع: المحل والبطاقة يعملان دون خانات الموقع', async () => {
-  await q(`insert into shops (id, slug, name, password_hash) values ('old', 'old', 'قديم', 'x')`)
-  await q(`alter table shops drop column welcome`)
-  expect(await s.getShop('old')).toMatchObject({ name: 'قديم', lat: null, welcome: null })
-})

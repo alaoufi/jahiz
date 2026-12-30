@@ -20,11 +20,11 @@ export async function POST(req: Request) {
   if (!name) return fail(400, 'اكتب اسم المحل.')
   if (password.length < 4 || password.length > 200) return fail(400, 'كلمة المرور 4 أحرف على الأقل.')
   await q(
-    `insert into shops (id, slug, name, password_hash, day_start_hour, stamp_goal, late_minutes)
-     values (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+    `insert into shops (id, slug, name, password_hash, day_start_hour, late_minutes)
+     values (?1, ?2, ?3, ?4, ?5, ?6)
      on conflict (slug) do update set name = ?3, password_hash = ?4, day_start_hour = ?5,
-       stamp_goal = ?6, late_minutes = ?7, failed_logins = 0, locked_until = 0`,
+       late_minutes = ?6, failed_logins = 0, locked_until = 0`,
     [crypto.randomUUID(), slug, name, await hashPassword(password),
-      int(data.dayStart, 0, 23, 5), int(data.goal, 1, 100, 10), int(data.late, 1, 600, 15)])
+      int(data.dayStart, 0, 23, 5), int(data.late, 1, 600, 15)])
   return Response.json({ ok: true })
 }

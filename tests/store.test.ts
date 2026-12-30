@@ -8,7 +8,7 @@ const { validEndpoint } = await import('../lib/webpush')
 let shop: S, other: S
 type S = NonNullable<Awaited<ReturnType<typeof s.getShop>>>
 const make = async (slug: string) => {
-  await q(`insert into shops (id, slug, name, password_hash, stamp_goal) values (?1, ?1, ?1, 'x', 2)`, [slug])
+  await q(`insert into shops (id, slug, name, password_hash, stamp_goal, loyalty) values (?1, ?1, ?1, 'x', 2, 1)`, [slug])
   return (await s.getShop(slug))!
 }
 beforeAll(async () => { shop = await make('a'); other = await make('b') })

@@ -92,6 +92,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
 
   return (
     <main className={`pager ${o.status === 'ready' ? 'ready' : live ? '' : 'done'}`}>
+      {o.logo && <img className="brand" src={o.logo} alt="" />}
       <p className="shop">{o.shop}</p>
       <div className="face" aria-live="assertive">
         <p>رقم طلبك</p>
@@ -125,8 +126,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
           <ul className="stamps" aria-label={`${o.stamps} من ${o.goal} أختام`}>
             {Array.from({ length: o.goal }, (_, i) => <li key={i} className={i < o.stamps! ? 'full' : ''} />)}
           </ul>
-          <p className="hint">{o.stamps >= o.goal ? 'اكتملت أختامك، اطلب مكافأتك من الكاشير.'
-            : `أختامك ${o.stamps} من ${o.goal}. يُضاف ختم عند استلام كل طلب.`}</p>
+          <p className="hint">{o.stamps >= o.goal ? `اكتملت أختامك 🎉 مكافأتك: ${o.reward}، اطلبها من الكاشير.`
+            : `أختامك ${o.stamps} من ${o.goal}، والمكافأة: ${o.reward}${o.days ? ` (خلال ${o.days} يومًا)` : ''}.`}</p>
         </>}
         {o.status === 'picked_up' && o.mine && <Rate token={token} rated={o.rated} onDone={setO} />}
         {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}

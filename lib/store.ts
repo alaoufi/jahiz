@@ -6,6 +6,8 @@ export type Shop = {
   id: string; slug: string; name: string; stamp_goal: number; late_minutes: number
   timezone: string; day_start_hour: number
   lat: number | null; lng: number | null; welcome: string | null
+  loyalty: number; reward: string | null; loyalty_days: number | null
+  category_id: string | null; has_logo: number
 }
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
@@ -14,10 +16,32 @@ export type BoardOrder = {
 }
 export type CustomerOrder = {
   id: string; number: number; label: string; token: string; status: Status; card_id: string | null; remind_count: number
-  shop_id: string; shop_name: string; stamp_goal: number
+  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number
 }
 export type Card = {
-  id: string; shop_id: string; token: string; stamps: number; google_saved: number
+  id: string; shop_id: string; token: string; stamps: number; google_saved: number; stamps_since: number | null
+}
+
+const DAY = 86_400_000
+/** الأختام تنتهي إذا مرّت مدة المحل منذ أول ختم */
+export const liveStamps = (c: { stamps: number; stamps_since: number | null }, days: number | null, now = Date.now()) =>
+  days && c.stamps_since && c.stamps_since < now - days * DAY ? 0 : c.stamps
+
+/** إعدادات الولاء: مثلًا 5 طلبات والسادس مجاني خلال 30 يومًا */
+export function cleanLoyalty(v: Record<string, unknown>) {
+  if (!v.on) return { on: false as const }
+  const goal = Number(v.goal), days = v.days === '' || v.days == null ? null : Number(v.days)
+  if (!Number.isInteger(goal) || goal < 1 || goal > 20) return null
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) return null
+  const reward = typeof v.reward === 'string' ? v.reward.trim().replace(/\s+/g, ' ').slice(0, 60) : ''
+  return { on: true as const, goal, reward: reward || 'طلب مجاني', days }
+}
+
+export async function setLoyalty(shopId: string, l: NonNullable<ReturnType<typeof cleanLoyalty>>) {
+  await q(l.on
+    ? 'update shops set loyalty = 1, stamp_goal = ?2, reward = ?3, loyalty_days = ?4 where id = ?1'
+    : 'update shops set loyalty = 0 where id = ?1',
+  l.on ? [shopId, l.goal, l.reward, l.days] : [shopId])
 }
 
 /** يوم العمل: يبدأ في الساعة التي يحددها المحل، وليس عند منتصف الليل */
@@ -46,19 +70,10 @@ export async function rateOrder(orderId: string, stars: number, note: string | n
      on conflict (order_id) do nothing returning order_id`, [orderId, stars, note, at])).length > 0
 }
 
-/** خانات الموقع أُضيفت لاحقًا: إن لم يُطبَّق ملف الترحيل بعد تعمل الصفحات دونها بدل أن تتعطل */
-async function placeQuery<T>(sql: string, params: (string | number | null)[]): Promise<T[]> {
-  try {
-    return await q<T>(sql, params)
-  } catch (e) {
-    if (!/no such column/i.test(String(e))) throw e
-    return q<T>(sql.replace(/(\w+\.)?lat, (\w+\.)?lng, (\w+\.)?welcome/, 'null as lat, null as lng, null as welcome'), params)
-  }
-}
-
 export async function getShop(id: string) {
-  return (await placeQuery<Shop>(
-    `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour, lat, lng, welcome
+  return (await q<Shop>(
+    `select id, slug, name, stamp_goal, late_minutes, timezone, day_start_hour, lat, lng, welcome, loyalty, reward, loyalty_days,
+       category_id, logo is not null as has_logo
      from shops where id = ?1`, [id]))[0] ?? null
 }
 
@@ -112,10 +127,12 @@ export async function listBoard(shop: Shop) {
     [`select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.status, o.remind_count,
         (?2 - o.created_at) / 1000 as waited, (?2 - o.ready_at) / 1000 as ready_for,
         (?2 - o.picked_at) / 1000 as picked_for,
-        o.card_id is not null as linked, c.stamps,
+        o.card_id is not null as linked,
+        case when s.loyalty = 0 then null
+          when s.loyalty_days is not null and c.stamps_since < ?2 - s.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
         (coalesce(c.google_saved, 0)
           or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
-      from orders o left join cards c on c.id = o.card_id
+      from orders o join shops s on s.id = o.shop_id left join cards c on c.id = o.card_id
       where o.shop_id = ?1 and (o.status in ('preparing', 'ready')
         or (o.status = 'picked_up' and o.business_day = ?3))
       order by o.status = 'picked_up', o.business_day, o.number`, [shop.id, now, businessDay(shop, now)]],
@@ -131,12 +148,16 @@ export async function listBoard(shop: Shop) {
   return orders
 }
 
+/** داخل تحديث cards: هل انتهت مدة الأختام؟ (?2 المحل، ?3 الوقت الآن) */
+const EXPIRED = `coalesce(stamps_since < ?3 - (select loyalty_days from shops where id = ?2) * 86400000, 0)`
+
 export type Action = 'ready' | 'remind' | 'pickup' | 'cancel' | 'redeem'
 
 /** يرجع false إذا كان الطلب في حالة لا تسمح بالإجراء (مثل ضغطة مكررة) */
 export async function act(shopId: string, orderId: string, action: Action) {
   const own = 'id = ?1 and shop_id = ?2'
   const p = [orderId, shopId]
+  const now = Date.now()
   switch (action) {
     case 'ready': return (await q(
       `update orders set status = 'ready', ready_at = ?3 where ${own} and status = 'preparing' returning id`,
@@ -147,14 +168,20 @@ export async function act(shopId: string, orderId: string, action: Action) {
       `update orders set status = 'cancelled' where ${own} and status in ('preparing', 'ready') returning id`, p)).length > 0
     case 'pickup': return (await batch([
       // الختم أولًا ثم تغيير الحالة، في عملية واحدة: ختم واحد فقط لكل طلب
-      [`update cards set stamps = stamps + 1
-        where id = (select card_id from orders where ${own} and status = 'ready')`, p],
-      [`update orders set status = 'picked_up', picked_at = ?3 where ${own} and status = 'ready' returning id`, [...p, Date.now()]],
+      // الختم فقط إذا فعّل المحل بطاقة الولاء، ويبدأ العدّ من جديد إذا انتهت المدة
+      [`update cards set
+          stamps = case when ${EXPIRED} then 1 else stamps + 1 end,
+          stamps_since = case when ${EXPIRED} or stamps = 0 or stamps_since is null then ?3 else stamps_since end
+        where id = (select card_id from orders where ${own} and status = 'ready')
+          and (select loyalty from shops where id = ?2) = 1`, [...p, now]],
+      [`update orders set status = 'picked_up', picked_at = ?3 where ${own} and status = 'ready' returning id`, [...p, now]],
     ]))[1].length > 0
     case 'redeem': return (await q(
-      `update cards set stamps = stamps - (select stamp_goal from shops where id = ?2)
+      `update cards set stamps = stamps - (select stamp_goal from shops where id = ?2),
+         stamps_since = case when stamps = (select stamp_goal from shops where id = ?2) then null else stamps_since end
        where id = (select card_id from orders where ${own} and status in ('preparing', 'ready'))
-         and stamps >= (select stamp_goal from shops where id = ?2) returning id`, p)).length > 0
+         and (select loyalty from shops where id = ?2) = 1 and not ${EXPIRED}
+         and stamps >= (select stamp_goal from shops where id = ?2) returning id`, [...p, now])).length > 0
   }
 }
 
@@ -169,7 +196,7 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
-       s.name as shop_name, s.stamp_goal, s.timezone, s.day_start_hour
+       s.name as shop_name, s.stamp_goal, s.loyalty, s.reward, s.loyalty_days, s.logo is not null as has_logo, s.timezone, s.day_start_hour
      from orders o join shops s on s.id = o.shop_id where ${where}`, [value])
   if (!row) return null
   const { business_day, timezone, day_start_hour, ...order } = row
@@ -182,7 +209,7 @@ export const getOrderById = (id: string) => customerOrder('o.id = ?1', id)
 export const latestOrder = (cardId: string) =>
   customerOrder('o.card_id = ?1 order by o.created_at desc limit 1', cardId)
 
-const CARD = 'id, shop_id, token, stamps, google_saved'
+const CARD = 'id, shop_id, token, stamps, google_saved, stamps_since'
 
 /** أول جوال يمسح الرمز يأخذ الطلب. من يمسحه بعده يرى الحالة فقط. */
 export async function claim(order: CustomerOrder, deviceId: string) {
@@ -202,7 +229,36 @@ export async function cardForDevice(shopId: string, deviceId: string) {
 }
 
 export async function getCard(id: string) {
-  return (await placeQuery<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null }>(
-    `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, s.name as shop_name, s.stamp_goal, s.lat, s.lng, s.welcome
+  return (await q<Card & { shop_name: string; stamp_goal: number; lat: number | null; lng: number | null; welcome: string | null; has_logo: number; logo_v: number }>(
+    `select c.id, c.shop_id, c.token, c.stamps, c.google_saved, c.stamps_since, s.name as shop_name, s.stamp_goal, s.lat, s.lng, s.welcome,
+       s.logo is not null as has_logo, length(s.logo) as logo_v
      from cards c join shops s on s.id = c.shop_id where c.id = ?1`, [id]))[0] ?? null
+}
+
+/** تصنيف الأنشطة: تديره الإدارة، ويختار منه كل محل نشاطه */
+export const listCategories = () => q<{ id: string; name: string }>('select id, name from categories order by sort, name')
+export async function addCategory(name: string) {
+  return (await q(`insert into categories (id, name, sort) values (?1, ?2, (select coalesce(max(sort), 0) + 1 from categories))
+    on conflict (name) do nothing returning id`, [crypto.randomUUID(), name])).length > 0
+}
+export async function removeCategory(id: string) {
+  await batch([[`update shops set category_id = null where category_id = ?1`, [id]], [`delete from categories where id = ?1`, [id]]])
+}
+
+/** الشعار صورة PNG مربعة صغيرة (data URL) يجهّزها المتصفح قبل الرفع */
+export const LOGO_MAX = 120_000
+export function cleanLogo(v: unknown) {
+  if (v === null || v === '') return null
+  return typeof v === 'string' && v.length <= LOGO_MAX && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : undefined
+}
+export async function setProfile(shopId: string, p: { name: string; category: string | null; logo?: string | null }, at = Date.now()) {
+  await batch([
+    [`update shops set name = ?2, category_id = (select id from categories where id = ?3)
+      ${p.logo !== undefined ? ', logo = ?4' : ''} where id = ?1`,
+    p.logo !== undefined ? [shopId, p.name, p.category, p.logo] : [shopId, p.name, p.category]],
+    [`update cards set apple_updated = ?2 where shop_id = ?1`, [shopId, at]],
+  ])
+}
+export async function getLogo(shopId: string) {
+  return (await q<{ logo: string | null }>('select logo from shops where id = ?1', [shopId]))[0]?.logo ?? null
 }

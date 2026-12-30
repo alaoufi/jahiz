@@ -1,7 +1,7 @@
 import { cardKey } from './auth'
 import { q } from './db'
 import { deviceId } from './http'
-import { type CustomerOrder, cardForDevice, getOrder, getRating } from './store'
+import { type CustomerOrder, cardForDevice, getOrder, getRating, liveStamps } from './store'
 
 /** يرجع بطاقة هذا الجوال فقط إذا كان هو صاحب الطلب */
 export async function ownCard(order: CustomerOrder) {
@@ -23,8 +23,9 @@ export async function customerView(order: CustomerOrder) {
   const rating = card && order.status === 'picked_up' ? await getRating(order.id) : null
   return {
     number: order.label, status: order.status, reminds: order.remind_count,
-    shop: order.shop_name, goal: order.stamp_goal,
-    mine: !!card, stamps: card?.stamps ?? null,
+    shop: order.shop_name, goal: order.stamp_goal, logo: order.has_logo ? `/api/logo/${order.shop_id}` : null,
+    mine: !!card, stamps: card && order.loyalty ? liveStamps(card, order.loyalty_days) : null,
+    reward: order.reward ?? 'طلب مجاني', days: order.loyalty_days,
     pushed: push.length > 0, install: card ? cardKey(card.id) : null,
     rated: rating?.stars ?? null,
   }
