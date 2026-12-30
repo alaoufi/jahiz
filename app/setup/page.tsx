@@ -20,8 +20,8 @@ export default function Setup() {
       <label>اسم المحل<input name="name" maxLength={60} required /></label>
       <label>رمز المحل<small>للدخول، بالإنجليزي مثل qahwa-1</small>
         <input name="slug" dir="ltr" autoCapitalize="none" pattern="[A-Za-z0-9\-]{2,60}" required /></label>
-      <label>كلمة مرور المحل<small>8 أحرف على الأقل</small>
-        <input name="password" type="password" dir="ltr" minLength={8} autoComplete="new-password" required /></label>
+      <label>كلمة مرور المحل<small>4 أحرف على الأقل</small>
+        <input name="password" type="password" dir="ltr" minLength={4} autoComplete="new-password" required /></label>
       <label>ساعة بداية اليوم<small>عندها يعود الترقيم إلى 1 (5 تعني 5 فجرًا)</small>
         <input name="dayStart" type="number" min={0} max={23} defaultValue={5} required /></label>
       <label>عدد الأختام للمكافأة<input name="goal" type="number" min={1} max={100} defaultValue={10} required /></label>

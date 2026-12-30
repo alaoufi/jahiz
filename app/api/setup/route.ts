@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const password = typeof data.password === 'string' ? data.password : ''
   if (!/^[a-z0-9-]{2,60}$/.test(slug)) return fail(400, 'رمز المحل: حروف إنجليزية وأرقام وشرطات فقط.')
   if (!name) return fail(400, 'اكتب اسم المحل.')
-  if (password.length < 8 || password.length > 200) return fail(400, 'كلمة المرور 8 أحرف على الأقل.')
+  if (password.length < 4 || password.length > 200) return fail(400, 'كلمة المرور 4 أحرف على الأقل.')
   await q(
     `insert into shops (id, slug, name, password_hash, day_start_hour, stamp_goal, late_minutes)
      values (?1, ?2, ?3, ?4, ?5, ?6, ?7)
