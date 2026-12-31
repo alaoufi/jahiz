@@ -95,6 +95,14 @@ export default function Board({ shop, initial }: Props) {
       </header>
       {error && <p className="offline" role="alert">{error}</p>}
       <Locate located={shop.located} />
+      <form className="compose" onSubmit={(e) => { e.preventDefault(); void create() }}>
+        <button className="new-order" disabled={busy}>
+          <span className="plus" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>
+          طلب جديد
+        </button>
+        <input value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={20} inputMode="text" dir="ltr"
+          placeholder="رقم الفاتورة" title="اختياري: اتركه فارغًا للرقم الآلي" aria-label="رقم الفاتورة، اختياري، اتركه فارغًا للرقم الآلي" />
+      </form>
       <div className="lanes">
         <details className="fold lane tint-amber" open>
           <summary>قيد التحضير <span className="count">{preparing.length}</span></summary>
@@ -146,11 +154,6 @@ export default function Board({ shop, initial }: Props) {
           </div>
         </details>
       </div>
-      <form className="dock" onSubmit={(e) => { e.preventDefault(); void create() }}>
-        <input value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={20} inputMode="text" dir="ltr"
-          placeholder="رقم الفاتورة (اختياري)" aria-label="رقم الفاتورة، اتركه فارغًا للرقم الآلي" />
-        <button className="btn go" disabled={busy}>طلب جديد</button>
-      </form>
       {open && (
         <Sheet key={open.id} o={open} goal={goal} onClose={() => setSheet(null)}
           act={(data) => { if (timers.current.has(open.id)) stopSending(open.id); return run(() => act(open.id, data)) }} />

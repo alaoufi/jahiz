@@ -204,7 +204,7 @@ dialog.narrow { width: min(400px, calc(100vw - 24px)); }
 .coords a { font-weight: 700; }
 
 /* شاشة الطلبات */
-.board { min-height: 100dvh; padding-bottom: 92px; }
+.board { min-height: 100dvh; padding-bottom: 32px; }
 .top { background: var(--ink); color: #fff; padding: calc(12px + env(safe-area-inset-top)) clamp(14px, 3vw, 28px) 12px; display: flex; align-items: center; gap: 12px; }
 .top .logo { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; background: #fff; }
 .top h1 { font-size: 15px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -266,9 +266,22 @@ dialog.narrow { width: min(400px, calc(100vw - 24px)); }
 .ticket.done .main { min-height: 56px; cursor: default; }
 .ticket.done .num { font-size: 20px; color: var(--soft); }
 .ticket.done .wait { color: var(--ink); font-weight: 600; }
-.dock { position: fixed; inset-inline: 0; bottom: 0; padding: 18px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(#0000, var(--paper) 34%); display: flex; gap: 10px; justify-content: center; }
-.dock .btn { flex: 1 1 auto; max-width: 320px; font-size: var(--f-m); min-height: 48px; border-radius: 14px; white-space: nowrap; }
-.dock input { flex: 0 1 200px; min-width: 0; min-height: 48px; background: var(--card); border: 1.5px solid var(--line); padding: 0 12px; font-size: 16px; text-align: center; border-radius: 14px; }
+/* «طلب جديد» أساس التطبيق: بطاقة عائمة أعلى الشاشة تبقى ظاهرة عند التمرير، وزرها مرتفع بعمق */
+.compose { position: sticky; top: 8px; z-index: 4; display: flex; gap: 8px; align-items: stretch; margin: 12px clamp(12px, 3vw, 28px) 2px; padding: 8px; max-width: 560px;
+  background: rgb(255 255 255 / .92); backdrop-filter: blur(10px); border-radius: 22px;
+  box-shadow: 0 0 0 1px rgb(18 49 44 / .06), 0 2px 4px rgb(18 49 44 / .06), 0 18px 30px -16px rgb(18 49 44 / .4); }
+@media (min-width: 640px) { .compose { margin-inline: auto; } }
+.new-order { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 18px; border: 0; border-radius: 16px; white-space: nowrap;
+  font-size: var(--f-l); font-weight: 650; color: var(--ink);
+  background: linear-gradient(180deg, #4ee39b 0%, var(--go) 60%, #17b96b 100%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 -3px 0 rgb(0 0 0 / .08) inset, 0 5px 0 var(--go-deep), 0 14px 20px -8px rgb(11 122 67 / .7);
+  transition: transform .08s, box-shadow .08s; }
+.new-order:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 1px 0 var(--go-deep); }
+.new-order .plus { width: 28px; height: 28px; border-radius: 10px; background: rgb(255 255 255 / .55); display: grid; place-items: center; flex: none; }
+.new-order .plus svg { width: 18px; height: 18px; }
+.compose input { flex: 0 1 170px; min-width: 0; border: 1.5px solid transparent; background: var(--field); border-radius: 14px; padding: 0 10px; font-size: 16px; text-align: center; margin-bottom: 5px; }
+.compose input:focus-visible { outline: 0; background: #fff; border-color: var(--go-deep); box-shadow: 0 0 0 3px rgb(31 208 122 / .18); }
+@media (max-width: 420px) { .compose input { flex-basis: 118px; font-size: 16px; } .compose input::placeholder { font-size: 12px; } }
 
 /* صفحة العميل: لون الشاشة كله هو الحالة، والرقم على تذكرة */
 .pager { min-height: 100dvh; background: var(--ink); color: #fff; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: calc(22px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom)); text-align: center; transition: background .4s; }
