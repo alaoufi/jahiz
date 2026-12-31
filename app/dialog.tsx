@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { outside } from './ui'
 
 /** رسائل التطبيق كلها بنمط واحد: بطاقة مرتفعة بشارة أيقونة، يتغير لونها وحجمها حسب نوع الرسالة.
  *  ask() بديل confirm() و alert(): يرجع true عند الموافقة و false عند الإلغاء. */
@@ -29,7 +30,7 @@ export function Dialogs() {
   const tone = a.tone ?? 'info'
   const close = (v: boolean) => { ref.current?.close(); cur.done(v); setCur(null) }
   return (
-    <dialog ref={ref} className={`msg tone-${tone} ${a.size ?? 'sm'}`} onCancel={(e) => { e.preventDefault(); close(false) }}
+    <dialog ref={ref} className={`msg tone-${tone} ${a.size ?? 'sm'}`} onCancel={(e) => { e.preventDefault(); close(false) }} onClick={(e) => { if (outside(e)) close(false) }}
       aria-labelledby="msg-title" aria-describedby={a.text ? 'msg-text' : undefined}>
       <span className="msg-badge" aria-hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[tone]} /></svg>

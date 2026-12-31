@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import type { BoardOrder } from '@/lib/store'
 import { ApiError, api } from '../client'
 import { ask } from '../dialog'
+import { outside } from '../ui'
 import { ShopTabs, logout } from './nav'
 
 const UNDO_MS = 2500 // مهلة التراجع قبل إرسال التنبيه: قصيرة حتى لا يتأخر على العميل
@@ -184,7 +185,7 @@ function Sheet({ o, goal, onClose, act }: {
   }, [act])
 
   return (
-    <dialog className="narrow" ref={ref} onClose={onClose} aria-label={`الطلب ${o.label}`}>
+    <dialog className="narrow" ref={ref} onClose={onClose} onClick={(e) => { if (outside(e)) ref.current?.close() }} aria-label={`الطلب ${o.label}`}>
       <div className="sheet">
         <div className="num" style={{ "--n": Math.max(4, o.label.length) } as React.CSSProperties}>{o.label}</div>
         {scan ? <Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /> : o.linked ? (
@@ -201,7 +202,7 @@ function Sheet({ o, goal, onClose, act }: {
           <button className="btn" onClick={async () => { if (await act({ action: 'remind' })) setNote('تم إرسال التذكير.') }}>تذكير العميل</button>
         )}
         {!o.linked && !scan && <button className="btn quiet" onClick={() => setScan(true)}>مسح بطاقة العميل</button>}
-        <button className="btn quiet" onClick={() => ref.current?.close()}>إغلاق</button>
+        <button className="btn quiet" onClick={() => ref.current?.close()}>إخفاء</button>
         <button className="btn stop" onClick={async () => {
           if ((await ask({ tone: 'danger', title: `إلغاء الطلب ${o.label}؟`, text: 'يختفي الطلب من الشاشة، ويرى العميل أنه أُلغي.', ok: 'إلغاء الطلب', cancel: 'تراجع' }))
             && (await act({ action: 'cancel' }))) onClose()

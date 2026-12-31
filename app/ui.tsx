@@ -37,3 +37,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     </div>
   )
 }
+
+/** الضغط خارج النافذة (على الخلفية) يخفيها */
+export function outside(e: { target: EventTarget; currentTarget: HTMLDialogElement; clientX: number; clientY: number }) {
+  if (e.target !== e.currentTarget) return false
+  const r = e.currentTarget.getBoundingClientRect()
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
+}
