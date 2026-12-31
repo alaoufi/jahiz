@@ -12,3 +12,5 @@ create table if not exists customer_subs (
   auth text not null
 );
 create index if not exists customer_subs_device_idx on customer_subs (device_id);
+-- رقم جوال العميل يُسجَّل أول مرة (سطر مستقل ليصلح حتى لو أُنشئ الجدول قبله)
+alter table customers add column phone text check (phone is null or length(phone) between 9 and 16);

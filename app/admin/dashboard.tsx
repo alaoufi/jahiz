@@ -6,6 +6,7 @@ import { ask } from '../dialog'
 import { AuthShell, Icon } from '../ui'
 import { type SubsConfig, priceText, subOf } from '@/lib/subs-shared'
 
+type Customers = Awaited<ReturnType<typeof import('@/lib/customers').customerStats>>
 type Platform = Awaited<ReturnType<typeof import('@/lib/subs').platformStats>>
 
 type Category = { id: string; name: string; ready_text: string | null }
@@ -59,19 +60,20 @@ export function AdminLogin({ first }: { first: boolean }) {
   )
 }
 
-export type Tab = 'home' | 'shops' | 'stats' | 'subs' | 'categories' | 'members'
+export type Tab = 'home' | 'shops' | 'stats' | 'customers' | 'subs' | 'categories' | 'members'
 type Stats = { orgs: number; branches: number; today: number; ready_avg: number | null; members: number; categories: number }
 type Rights = { categories: boolean; members: boolean; subs: boolean }
 
-export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform, phone }: {
+export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform, customers, phone }: {
   tab: Tab; me: Admin & { roleName: string }; rights: Rights
   stats: Stats; shops: ShopRow[]; categories: Category[]; members: Admin[]
-  subs: SubsConfig; platform: Platform | null; phone: string
+  subs: SubsConfig; platform: Platform | null; customers: Customers | null; phone: string
 }) {
   const nav: { id: Tab; label: string; icon: string; show: boolean; lead: string }[] = [
     { id: 'home', label: 'الرئيسية', icon: 'home', show: true, lead: 'نظرة على المنشآت والطلبات.' },
     { id: 'shops', label: 'المحلات', icon: 'store', show: true, lead: 'المنشآت وفروعها وإطارها الأساسي.' },
     { id: 'stats', label: 'الإحصائيات', icon: 'chart', show: true, lead: 'أرقام المنصة في آخر 30 يومًا.' },
+    { id: 'customers', label: 'العملاء', icon: 'users', show: true, lead: 'من يستخدم الخدمة، وكم مرة، وفي أي المحلات.' },
     { id: 'subs', label: 'الاشتراكات', icon: 'card', show: rights.subs, lead: 'السعر وفترة التجربة، واشتراك كل محل وفرع.' },
     { id: 'categories', label: 'الأنشطة', icon: 'tag', show: rights.categories, lead: 'يختار كل محل نشاطه منها، ولكل نشاط عبارة جاهزية.' },
     { id: 'members', label: 'الأعضاء', icon: 'users', show: rights.members, lead: 'المشرف له كل الصلاحيات، والمشغّل يدير المحلات فقط.' },
@@ -99,6 +101,7 @@ export default function Dashboard({ tab, me, rights, stats, shops, categories, m
         {tab === 'home' && <><Head title={here.label} lead={here.lead} /><Home stats={stats} shops={shops} rights={rights} phone={phone} /></>}
         {tab === 'shops' && <Shops initial={shops} categories={categories} head={here} />}
         {tab === 'stats' && platform && <><Head title={here.label} lead={here.lead} /><PlatformStats p={platform} shops={shops} subs={subs} /></>}
+        {tab === 'customers' && customers && <><Head title={here.label} lead={here.lead} /><CustomerStats c={customers} canEdit={rights.subs} /></>}
         {tab === 'subs' && <Subs initialShops={shops} initialConfig={subs} head={here} />}
         {tab === 'categories' && <Categories initial={categories} head={here} />}
         {tab === 'members' && <Members initial={members} me={me.id} head={here} />}
@@ -442,6 +445,62 @@ function Subs({ initialShops, initialConfig, head }: { initialShops: ShopRow[]; 
 }
 
 /** إحصائيات المنصة: أرقام آخر 30 يومًا، والطلبات لكل يوم، وأعلى المحلات، وحالات الاشتراك */
+const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short' }) : '—')
+function CustomerStats({ c, canEdit }: { c: Customers; canEdit: boolean }) {
+  const [vip, setVip] = useState(c.vip)
+  const [draft, setDraft] = useState(c.vip ? String(c.vip) : '')
+  const save = useAction<{ vip: number }>('/api/admin/customers', (r) => { setVip(r.vip); location.reload() })
+  const t = c.totals
+  const tiles = [
+    { label: 'عملاء مسجلون', value: t.registered, icon: 'users', tint: 'sky' },
+    { label: 'استخدموا الخدمة', value: t.used, icon: 'list', tint: 'mint' },
+    { label: 'نشطون في 30 يومًا', value: t.active, icon: 'clock', tint: 'teal' },
+    { label: 'عادوا أكثر من مرة', value: t.repeat, icon: 'chart', tint: 'lilac' },
+    { label: 'إجمالي الاستخدامات', value: t.uses, icon: 'card', tint: 'amber' },
+    { label: 'عملاء مميزون', value: vip ? t.vips : '—', icon: 'star', tint: 'rose' },
+  ]
+  return (
+    <>
+      <div className="tiles">
+        {tiles.map((x) => (
+          <div key={x.label} className={`tile tint-${x.tint}`}>
+            <span className="ico"><Icon name={x.icon} /></span><span className="v">{x.value}</span><span className="l">{x.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="note">حفظوا الرمز في المحفظة: {t.wallet}. فعّلوا التنبيهات: {t.alerts}. الاستخدام هو طلب رُبط بالعميل ولم يُلغَ.</p>
+      {canEdit && (
+        <details className="fold tint-rose">
+          <summary><span className="chip"><Icon name="star" /></span><span className="tt">العميل المميز<small>{vip ? `من وصل ${vip} استخدامًا` : 'غير مفعّل'}</small></span></summary>
+          <form className="in" onSubmit={(e) => { e.preventDefault(); void save.run({ vip: draft }) }}>
+            <label className="field">عدد الاستخدامات<small>من يصله يُعلَّم «مميز» هنا وفي صفحة رمزه. اتركه فارغًا لإيقافه</small>
+              <input type="number" inputMode="numeric" min={0} max={10000} value={draft} placeholder="مثل 10" onChange={(e) => setDraft(e.target.value)} /></label>
+            {save.error && <p className="error" role="alert">{save.error}</p>}
+            <div className="actions"><button className="btn go" disabled={save.busy}>حفظ</button></div>
+          </form>
+        </details>
+      )}
+      <section className="panel">
+        <h2>الأكثر استخدامًا</h2>
+        {c.list.length ? (
+          <ul className="custs">
+            {c.list.map((r, i) => (
+              <li key={i}>
+                <span className="rk">{i + 1}</span>
+                <span className="who2"><b>{r.no ? `عميل ${r.no}` : 'عميل بلا رمز'}{r.phone && <bdi dir="ltr">{r.phone}</bdi>}{r.vip && <em>مميز</em>}</b>
+                  <small>آخر استخدام {day(r.last)}{r.since ? `، مسجل منذ ${day(r.since)}` : ''}{r.wallet ? '، في المحفظة' : ''}{r.alerts ? '، التنبيهات مفعّلة' : ''}</small>
+                  <small className="pl">{r.places.map((p) => `${p.name} (${p.n})`).join('، ')}</small></span>
+                <span className="us"><b>{r.uses}</b><small>استخدام</small></span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="note">لا عملاء بعد. يظهرون هنا بعد أول طلب يُربط برمز عميل.</p>}
+        {c.list.length === 50 && <p className="note">تُعرض أعلى 50 عميلًا.</p>}
+      </section>
+    </>
+  )
+}
+
 function PlatformStats({ p, shops, subs }: { p: Platform; shops: ShopRow[]; subs: SubsConfig }) {
   const max = Math.max(1, ...p.days.map((d) => d.n))
   const top = Math.max(1, ...p.top.map((t) => t.n))

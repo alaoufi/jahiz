@@ -1,15 +1,18 @@
 'use client'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../client'
+import { ApiError, api } from '../client'
 
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
-type Me = { code: string; key: string; pushed: boolean; wallet: boolean; orders: { token: string; label: string; status: string; shop: string }[] }
+type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; orders: { token: string; label: string; status: string; shop: string }[] }
 
 /** رمز العميل الثابت: يعرضه للكاشير بعد الدفع في أي محل، فيُربط طلبه به ويصله التنبيه */
 export default function MyCode({ google, vapid, phone }: { google: boolean; vapid: string; phone: string }) {
   const [me, setMe] = useState<Me | null>(null)
+  const [register, setRegister] = useState(false)
+  const [phoneNo, setPhoneNo] = useState('')
+  const [busy, setBusy] = useState(false)
   const [svg, setSvg] = useState('')
   const [note, setNote] = useState('')
   const [offline, setOffline] = useState(false)
@@ -19,9 +22,11 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
   const load = useCallback(async () => {
     try {
       const k = first.current ? new URLSearchParams(location.search).get('k') ?? '' : ''
-      const next = await api<Me>('/api/me', { k })
+      const next = await api<Me & { register?: boolean }>('/api/me', { k })
       first.current = false
-      setMe(next); setOffline(false)
+      setOffline(false)
+      if (next.register) return setRegister(true)
+      setRegister(false); setMe(next)
       // طلب جديد رُبط بالرمز: تُفتح صفحته مرة واحدة ليرى العميل رقمه ويرنّ جواله عند الجاهزية
       const fresh = next.orders.find((o) => !sessionStorage.getItem(`rinn-seen-${o.token}`))
       if (fresh) { sessionStorage.setItem(`rinn-seen-${fresh.token}`, '1'); location.assign(`/o/${fresh.token}`) }
@@ -59,6 +64,32 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
     } catch { setNote('تعذّر تفعيل التنبيهات، حاول مرة أخرى.') }
   }
 
+  if (register) {
+    return (
+      <main className="pager me">
+        <p className="who"><img className="brand" src="/icon-192.png" alt="" />رِنّ RINN</p>
+        <form className="signup" onSubmit={async (e) => {
+          e.preventDefault(); setBusy(true); setNote('')
+          try { setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false) }
+          catch (err) { setNote(err instanceof ApiError ? err.message : 'تعذّر التسجيل، حاول مرة أخرى.') }
+          setBusy(false)
+        }}>
+          <h1>سجّل مرة واحدة</h1>
+          <p>اكتب رقم جوالك لتحصل على رمزك الثابت. تعرضه للكاشير في أي محل، ويرنّ جوالك عند جاهزية طلبك.</p>
+          <label>رقم الجوال
+            <input type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05xxxxxxxx" maxLength={16} required
+              value={phoneNo} onChange={(e) => setPhoneNo(e.target.value)} /></label>
+          {note && <p className="hint" role="alert">{note}</p>}
+          <button className="btn go" disabled={busy || !phoneNo.trim()}>احصل على رمزي</button>
+        </form>
+        <footer className="by">
+          <span>مقدم الخدمة <b>رِنّ RINN</b></span>
+          {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}
+        </footer>
+      </main>
+    )
+  }
+
   return (
     <main className="pager me">
       <p className="who"><img className="brand" src="/icon-192.png" alt="" />رمزي في رِنّ</p>
@@ -70,6 +101,7 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
         </div>
         <div className="state"><h1>اعرضه للكاشير بعد الدفع</h1></div>
       </div></div>
+      {!!me?.uses && <p className="uses">استخدمت رِنّ {me.uses} مرة{me.vip && <em>عميل مميز</em>}</p>}
       <div className="panel">
         {me?.orders.map((o) => (
           <a key={o.token} className={`live ${o.status}`} href={`/o/${o.token}`}>
@@ -77,10 +109,11 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
             <span>طلب {o.label} من {o.shop}</span>
           </a>
         ))}
-        {me && !me.pushed && <button className="btn go" onClick={arm}>فعّل التنبيهات</button>}
+        {me && google && !apple && !me.wallet && <a className="btn go" href="/api/me/google">ثبّت البطاقة في محفظة Google</a>}
+        {me?.wallet && <p className="hint">بطاقتك في محفظة Google: اعرض رمزها للكاشير.</p>}
+        {me && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
         {me?.pushed && <p className="hint">التنبيهات مفعّلة: يرنّ جوالك عند جاهزية أي طلب.</p>}
         {note && <p className="hint" role="status">{note}</p>}
-        {me && google && !apple && !me.wallet && <a className="btn quiet" href="/api/me/google">أضف الرمز إلى محفظة Google</a>}
         <details className="install">
           <summary>احفظ الرمز على الشاشة الرئيسية</summary>
           <p>{apple ? 'اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية». يفتح رمزك بضغطة، ومنها تفعّل التنبيهات.'

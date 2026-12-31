@@ -202,12 +202,23 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 }
 
 /** رمز العميل الثابت: واحد لكل جوال ويصلح في كل المحلات. يُنشأ عند أول فتح لصفحة «رمزي» */
-export async function customerFor(deviceId: string, at = Date.now()) {
+export type Customer = { device_id: string; code: string; google_saved: number; phone: string | null }
+export async function customerFor(deviceId: string, at = Date.now(), phone: string | null = null) {
   const [, rows] = await batch([
-    ['insert into customers (device_id, code, created_at) values (?1, ?2, ?3) on conflict (device_id) do nothing', [deviceId, newToken(), at]],
-    ['select device_id, code, google_saved from customers where device_id = ?1', [deviceId]],
+    [`insert into customers (device_id, code, created_at, phone) values (?1, ?2, ?3, ?4)
+      on conflict (device_id) do update set phone = coalesce(?4, phone)`, [deviceId, newToken(), at, phone]],
+    ['select device_id, code, google_saved, phone from customers where device_id = ?1', [deviceId]],
   ])
-  return rows[0] as { device_id: string; code: string; google_saved: number }
+  return rows[0] as Customer
+}
+/** العميل المسجل لهذا الجوال، إن وُجد */
+export async function getCustomer(deviceId: string) {
+  return (await q<Customer>('select device_id, code, google_saved, phone from customers where device_id = ?1', [deviceId]))[0] ?? null
+}
+/** جوال العميل: 05xxxxxxxx أو بصيغة دولية. يُحفظ بأرقامه فقط مع + إن وُجدت */
+export function cleanMobile(v: unknown) {
+  const s = (typeof v === 'string' ? v : '').replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\s\-()]/g, '')
+  return /^(05\d{8}|\+?\d{10,15})$/.test(s) ? s : null
 }
 
 /** الكاشير يمسح رمز العميل الثابت: تُنشأ بطاقته في هذه المنشأة إن لم تكن، ويُربط الطلب بها */

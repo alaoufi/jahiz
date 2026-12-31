@@ -1,18 +1,28 @@
 import { cookies } from 'next/headers'
 import { DEVICE_COOKIE, deviceKey, newToken, readDeviceKey } from '@/lib/auth'
+import { usesOf, vipUses } from '@/lib/customers'
 import { q } from '@/lib/db'
-import { body, cookieOptions, deviceId, str } from '@/lib/http'
-import { customerFor, liveOrders } from '@/lib/store'
+import { body, cookieOptions, deviceId, fail, str } from '@/lib/http'
+import { cleanMobile, customerFor, getCustomer, liveOrders } from '@/lib/store'
 
-/** رمز العميل الثابت وطلباته القائمة. أول فتح ينشئ هوية الجوال ورمزه.
+/** رمز العميل الثابت وطلباته القائمة. أول مرة يسجّل برقم جواله فيُنشأ رمزه.
  *  k: مفتاح موقّع من أيقونة الشاشة الرئيسية، يُستخدم فقط إن لم تكن للجهاز هوية */
 export async function POST(req: Request) {
+  const data = await body(req)
   let device = await deviceId()
-  if (!device) {
-    device = readDeviceKey(str((await body(req)).k, 200)) ?? newToken()
-    ;(await cookies()).set(DEVICE_COOKIE, device, cookieOptions(60 * 60 * 24 * 400))
+  const fromKey = device ? null : readDeviceKey(str(data.k, 200))
+  if (!device && fromKey) device = fromKey
+  let me = device ? await getCustomer(device) : null
+  if ('phone' in data) {
+    const phone = cleanMobile(data.phone)
+    if (!phone) return fail(400, 'اكتب رقم جوال صحيحًا، مثل 05xxxxxxxx.')
+    device ??= newToken()
+    me = await customerFor(device, Date.now(), phone)
   }
-  const me = await customerFor(device)
+  // بلا تسجيل لا يُنشأ رمز ولا تُحفظ هوية للجوال
+  if (!device || !me?.phone) return Response.json({ register: true })
+  if (!(await deviceId())) (await cookies()).set(DEVICE_COOKIE, device, cookieOptions(60 * 60 * 24 * 400))
   const pushed = (await q('select 1 from customer_subs where device_id = ?1 limit 1', [device])).length > 0
-  return Response.json({ code: me.code, key: deviceKey(device), pushed, wallet: !!me.google_saved, orders: await liveOrders(device) })
+  const uses = await usesOf(device), vip = await vipUses()
+  return Response.json({ uses, vip: vip > 0 && uses >= vip, code: me.code, key: deviceKey(device), pushed, wallet: !!me.google_saved, orders: await liveOrders(device) })
 }

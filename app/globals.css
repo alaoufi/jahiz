@@ -596,3 +596,28 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .poster .qr svg { width: 100%; height: 100%; display: block; }
 .poster ol { text-align: start; padding-inline-start: 22px; display: grid; gap: 6px; font-size: var(--f-s); color: var(--ink); }
 @media print { .noprint { display: none !important; } .poster { background: #fff; min-height: auto; } .poster article { box-shadow: none; width: 150mm; } html { zoom: 1 !important; } }
+
+/* قائمة العملاء في الإدارة العامة */
+.custs { list-style: none; display: grid; gap: 8px; }
+.custs li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-m); background: var(--field); }
+.custs .rk { width: 26px; height: 26px; border-radius: 9px; background: #fff; display: grid; place-items: center; font-size: var(--f-xs); font-weight: 700; color: var(--soft); }
+.custs .who2 { display: grid; gap: 1px; min-width: 0; }
+.custs .who2 b { display: flex; align-items: center; gap: 6px; font-size: var(--f-m); }
+.custs em { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--t-rose); color: var(--i-rose); }
+.custs small { font-size: var(--f-xs); color: var(--soft); }
+.custs .pl { color: var(--ink); }
+.custs .us { display: grid; justify-items: center; line-height: 1.2; }
+.custs .us b { font-size: 18px; font-variant-numeric: tabular-nums; }
+/* عدّاد الاستخدام في صفحة رمز العميل */
+.pager .uses { font-size: var(--f-s); opacity: .9; }
+.pager .uses em { font-style: normal; font-weight: 700; margin-inline-start: 6px; padding: 1px 10px; border-radius: 999px; background: var(--bell); color: var(--ink); }
+
+/* تسجيل العميل أول مرة برقم جواله */
+.signup { width: min(420px, 100%); margin-block: auto; background: #fff; color: var(--ink); border-radius: 26px; padding: 26px 20px; display: grid; gap: 14px; text-align: start; box-shadow: 0 18px 30px rgb(0 0 0 / .22); }
+.signup h1 { font-size: var(--f-xl); }
+.signup > p { color: var(--soft); font-size: var(--f-s); }
+.signup label { display: grid; gap: 6px; font-weight: 600; font-size: var(--f-s); }
+.signup input { border: 1.5px solid transparent; background: var(--field); border-radius: 14px; padding: 12px 14px; font-size: 18px; text-align: center; letter-spacing: 1px; }
+.signup input:focus-visible { outline: 0; background: #fff; border-color: var(--go-deep); box-shadow: 0 0 0 3px rgb(31 208 122 / .18); }
+.signup .hint { color: var(--danger, #b42318); opacity: 1; }
+.signup .btn { min-height: 50px; font-size: var(--f-l); }

@@ -113,6 +113,7 @@ create index if not exists sub_payments_shop_idx on sub_payments (shop_id, at);
 create table if not exists customers (
   device_id text primary key,
   code text not null unique,
+  phone text check (phone is null or length(phone) between 9 and 16),
   google_saved integer not null default 0,
   created_at integer not null
 );

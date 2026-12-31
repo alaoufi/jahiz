@@ -202,3 +202,46 @@ test('رمز العميل الثابت: واحد لكل جوال، يصلح في
   expect((await q(`select 1 from cards where device_id = 'dev-x'`)).length).toBe(2)
   expect((await s.liveOrders('dev-x')).length).toBe(2)
 })
+
+test('إحصائيات العملاء: الاستخدامات والمحلات والعميل المميز، بلا هوية الجوال', async () => {
+  const c = await import('../lib/customers')
+  const a = await make('cs1'), b = await make('cs2'), at = Date.now()
+  const me = await s.customerFor('dev-stat', at)
+  for (const [shop, inv] of [[a, 'S1'], [a, 'S2'], [b, 'S3']] as const) {
+    const o = await s.createOrder(shop, at, inv)
+    expect(await s.linkCustomer(shop.id, o.id, me.code)).toBe(true)
+    await s.act(shop.id, o.id, 'ready'); await s.act(shop.id, o.id, 'pickup')
+  }
+  const x = await s.createOrder(a, at, 'S4'); await s.linkCustomer(a.id, x.id, me.code); await s.act(a.id, x.id, 'cancel')
+  expect(await c.usesOf('dev-stat')).toBe(3) // الملغى لا يُحسب
+  expect(c.cleanVip('3')).toBe(3); expect(c.cleanVip(-1)).toBeNull(); expect(c.cleanVip('')).toBe(0)
+  await c.setVipUses(3)
+  const st = await c.customerStats(at + 1000)
+  const row = st.list.find((r) => r.uses === 3 && r.places.some((p) => p.name === 'cs1'))!
+  expect(row).toMatchObject({ uses: 3, shops: 2, vip: true })
+  expect(row.places).toEqual([{ name: 'cs1', n: 2 }, { name: 'cs2', n: 1 }])
+  expect(JSON.stringify(st)).not.toContain('dev-stat')
+  expect(JSON.stringify(st)).not.toContain(me.code)
+  expect(st.totals.vips).toBeGreaterThanOrEqual(1)
+  await c.setVipUses(0)
+  expect((await c.customerStats(at + 1000)).totals.vips).toBe(0)
+})
+
+test('تسجيل العميل برقم جواله: يُحفظ الرقم ولا يتغير الرمز', async () => {
+  expect(s.cleanMobile('0551234567')).toBe('0551234567')
+  expect(s.cleanMobile('٠٥٥ ١٢٣ ٤٥٦٧')).toBe('0551234567')
+  expect(s.cleanMobile('+966551234567')).toBe('+966551234567')
+  expect(s.cleanMobile('12345')).toBeNull()
+  expect(s.cleanMobile('abc')).toBeNull()
+  expect(await s.getCustomer('dev-ph')).toBeNull()
+  const a = await s.customerFor('dev-ph', Date.now(), '0551234567')
+  expect(a.phone).toBe('0551234567')
+  const b = await s.customerFor('dev-ph') // بلا رقم لا يمسح الرقم المحفوظ
+  expect(b).toMatchObject({ code: a.code, phone: '0551234567' })
+  const c = await import('../lib/customers')
+  const sh = await make('ph1'), o = await s.createOrder(sh, Date.now(), 'P1')
+  await s.linkCustomer(sh.id, o.id, a.code)
+  const hidden = await c.customerStats(Date.now() + 1000), shown = await c.customerStats(Date.now() + 1000, true)
+  expect(JSON.stringify(hidden)).not.toContain('0551234567') // المشغّل لا يرى الأرقام
+  expect(JSON.stringify(shown)).toContain('0551234567')
+})

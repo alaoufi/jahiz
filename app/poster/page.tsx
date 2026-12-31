@@ -16,11 +16,11 @@ export default async function Poster() {
       <article>
         <p className="brand"><img src="/icon-192.png" alt="" />رِنّ RINN</p>
         <h1>سجّل مرة واحدة</h1>
-        <p className="lead">امسح الرمز بكاميرا جوالك واحفظ رمزك الثابت</p>
+        <p className="lead">امسح الرمز بكاميرا جوالك وسجّل برقم جوالك</p>
         <div className="qr" role="img" aria-label="رمز التسجيل" dangerouslySetInnerHTML={{ __html: svg }} />
         <ol>
           <li>امسح هذا الرمز بكاميرا جوالك.</li>
-          <li>احفظ رمزك في المحفظة أو على الشاشة الرئيسية.</li>
+          <li>اكتب رقم جوالك وثبّت بطاقتك في المحفظة.</li>
           <li>اعرض رمزك للكاشير بعد الدفع، ويرنّ جوالك عند جاهزية طلبك.</li>
         </ol>
       </article>
