@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { sessionShop } from '@/lib/http'
 import { getShop, shopStats } from '@/lib/store'
 import { Icon } from '../../ui'
+import { subsConfig } from '@/lib/subs'
 import { ShopShell } from '../nav'
 
 export const dynamic = 'force-dynamic'
@@ -23,7 +24,7 @@ export default async function StatsPage() {
     { label: st.ratings ? `التقييم (${st.ratings})` : 'التقييم', value: st.stars ?? '—', unit: 'من 5', icon: 'star', tint: 'rose' },
   ]
   return (
-    <ShopShell current="stats" name={shop.name} logo={shop.has_logo ? `/api/logo/${shop.org}` : '/icon-192.png'} sub={shop.org_id ? shop.branch_name : 'الإحصائيات'}>
+    <ShopShell subs={(await subsConfig()).on} current="stats" name={shop.name} logo={shop.has_logo ? `/api/logo/${shop.org}` : '/icon-192.png'} sub={shop.org_id ? shop.branch_name : 'الإحصائيات'}>
       <header className="pane-head"><div><h1>الإحصائيات</h1><p>أرقام آخر 30 يومًا، وعدد الطلبات لكل يوم.</p></div></header>
       <div className="tiles">
         {tiles.map((t) => (

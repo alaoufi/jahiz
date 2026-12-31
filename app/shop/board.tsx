@@ -15,8 +15,10 @@ const minutes = (s: number) => {
 type Props = {
   shop: { late: number; goal: number; branch: string | null; located: boolean; profile: { id: string; name: string; logo: number } }
   initial: BoardOrder[]
+  /** الاشتراكات مفعّلة؟ والتنبيه يظهر قبل الانتهاء بأسبوع، ومع stop تتوقف إضافة الطلبات */
+  subs: boolean; notice: { stop: boolean; text: string } | null
 }
-export default function Board({ shop, initial }: Props) {
+export default function Board({ shop, initial, subs, notice }: Props) {
   const [orders, setOrders] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -75,6 +77,7 @@ export default function Board({ shop, initial }: Props) {
     setSending(new Set(timers.current.keys()))
   }
   const create = async () => {
+    if (notice?.stop) { await ask({ tone: 'warn', size: 'md', title: 'الخدمة متوقفة', text: notice.text, ok: 'حسنًا', cancel: null }); return }
     setBusy(true)
     let id = ''
     if (await run(async () => { id = (await api('/api/shop/orders', { invoice })).order.id })) { setSheet(id); setInvoice('') }
@@ -93,10 +96,11 @@ export default function Board({ shop, initial }: Props) {
       <header className="top">
         {!!shop.profile.logo && <img className="logo" src={`/api/logo/${shop.profile.id}?v=${shop.profile.logo}`} alt="" />}
         <h1>{shop.profile.name}{shop.branch && <small> · {shop.branch}</small>}</h1>
-        <ShopTabs current="home" />
+        <ShopTabs current="home" subs={subs} />
         <button onClick={logout}>خروج</button>
       </header>
       {error && <p className="offline" role="alert">{error}</p>}
+      {notice && <a className={`subnote${notice.stop ? ' stop' : ''}`} href="/shop/subscription" role="status">{notice.text}</a>}
       <Locate located={shop.located} />
       <form className="compose" onSubmit={(e) => { e.preventDefault(); void create() }}>
         <button className="new-order" disabled={busy}>

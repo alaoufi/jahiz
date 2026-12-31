@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { sessionShop } from '@/lib/http'
 import { getShop, listCategories, orgBranches } from '@/lib/store'
+import { subsConfig } from '@/lib/subs'
 import ShopSettings from './forms'
 
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,7 @@ export default async function SettingsPage() {
   const id = await sessionShop()
   const shop = id && (await getShop(id))
   if (!shop) redirect('/login')
-  return <ShopSettings categories={await listCategories()} branch={shop.org_id ? shop.branch_name : null}
+  return <ShopSettings subs={(await subsConfig()).on} categories={await listCategories()} branch={shop.org_id ? shop.branch_name : null}
     branches={shop.org_id ? [] : await orgBranches(shop.id)} shop={{
     place: { lat: shop.lat, lng: shop.lng, welcome: shop.welcome },
     loyalty: { on: !!shop.loyalty, goal: shop.stamp_goal, reward: shop.reward ?? 'طلب مجاني', days: shop.loyalty_days },

@@ -23,15 +23,15 @@ type Branch = { id: string; name: string; main: number; loyalty_off: number }
 export type SettingsProps = {
   shop: { place: Place; loyalty: Loyalty; profile: Profile }
   categories: { id: string; name: string; ready_text: string | null }[]
-  branch: string | null; branches: Branch[]
+  branch: string | null; branches: Branch[]; subs: boolean
 }
 
 /** إدارة المحل: هوية المحل، ثم بطاقة الولاء، ثم الموقع. الفرع يرى الموقع فقط */
-export default function ShopSettings({ shop: initial, categories, branch, branches }: SettingsProps) {
+export default function ShopSettings({ shop: initial, categories, branch, branches, subs }: SettingsProps) {
   const [shop, setShop] = useState(initial)
   const logo = shop.profile.logo ? `/api/logo/${shop.profile.id}?v=${shop.profile.logo}` : '/icon-192.png'
   return (
-    <ShopShell current="settings" name={shop.profile.name} logo={logo} sub={branch ?? 'إدارة المحل'}>
+    <ShopShell subs={subs} current="settings" name={shop.profile.name} logo={logo} sub={branch ?? 'إدارة المحل'}>
         <header className="pane-head"><div>
           <h1>{branch ? `إدارة ${branch}` : 'إدارة المحل'}</h1>
           <p>{branch ? 'هذا فرع: الشعار والاسم والنشاط والعبارة والولاء تُدار من حساب المنشأة الرئيسية.' : 'ما يراه عميلك: الشعار والاسم والعبارات، وبطاقة الولاء، وموقع المحل.'}</p>

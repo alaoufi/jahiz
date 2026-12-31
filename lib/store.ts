@@ -10,6 +10,8 @@ export type Shop = {
   category_id: string | null; has_logo: number; own_ready: string | null; thanks: string | null
   /** org: المنشأة (نفسه إن كان رئيسيًا). org_id: موجود للفروع فقط، وbranch_name اسم الفرع */
   org: string; org_id: string | null; branch_name: string; loyalty_off: number
+  /** اشتراك هذا المحل أو الفرع نفسه (لا يُورث من المنشأة) */
+  sub_until: number | null; sub_plan: 'paid' | 'free' | null
 }
 export type BoardOrder = {
   id: string; number: number; label: string; token: string; status: Status; remind_count: number
@@ -76,7 +78,7 @@ const brand = (col: string) => `(select m.${col} from shops s join ${BRAND} wher
 
 export async function getShop(id: string) {
   return (await q<Shop>(
-    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, s.loyalty_off, m.stamp_goal, s.late_minutes, s.timezone,
+    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, s.loyalty_off, s.sub_until, s.sub_plan, m.stamp_goal, s.late_minutes, s.timezone,
        s.day_start_hour, s.lat, s.lng, s.welcome, m.loyalty, m.reward, m.loyalty_days,
        m.category_id, m.logo is not null as has_logo, m.ready_text as own_ready, m.thanks
      from shops s join ${BRAND} where s.id = ?1`, [id]))[0] ?? null

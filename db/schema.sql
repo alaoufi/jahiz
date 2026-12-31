@@ -20,6 +20,8 @@ create table if not exists shops (
   ready_text text check (ready_text is null or length(ready_text) between 1 and 40),
   org_id text references shops(id),
   thanks text check (thanks is null or length(thanks) between 1 and 120),
+  sub_until integer,
+  sub_plan text check (sub_plan is null or sub_plan in ('paid', 'free')),
   loyalty_off integer not null default 0
 );
 create table if not exists counters (
@@ -94,3 +96,17 @@ create table if not exists admins (
   failed_logins integer not null default 0,
   locked_until integer not null default 0
 );
+create table if not exists settings (
+  key text primary key,
+  value text not null
+);
+create table if not exists sub_payments (
+  id text primary key,
+  shop_id text not null references shops(id) on delete cascade,
+  months integer not null check (months between 1 and 36),
+  amount real not null,
+  until integer not null,
+  admin_id text,
+  at integer not null
+);
+create index if not exists sub_payments_shop_idx on sub_payments (shop_id, at);

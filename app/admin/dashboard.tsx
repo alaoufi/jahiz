@@ -4,6 +4,9 @@ import type { Admin, ShopRow } from '@/lib/admin'
 import { api } from '../client'
 import { ask } from '../dialog'
 import { AuthShell, Icon } from '../ui'
+import { type SubsConfig, priceText, subOf } from '@/lib/subs-shared'
+
+type Platform = Awaited<ReturnType<typeof import('@/lib/subs').platformStats>>
 
 type Category = { id: string; name: string; ready_text: string | null }
 const form = (e: React.FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget))
@@ -56,17 +59,20 @@ export function AdminLogin({ first }: { first: boolean }) {
   )
 }
 
-type Tab = 'home' | 'shops' | 'categories' | 'members'
+export type Tab = 'home' | 'shops' | 'stats' | 'subs' | 'categories' | 'members'
 type Stats = { orgs: number; branches: number; today: number; ready_avg: number | null; members: number; categories: number }
-type Rights = { categories: boolean; members: boolean }
+type Rights = { categories: boolean; members: boolean; subs: boolean }
 
-export default function Dashboard({ tab, me, rights, stats, shops, categories, members }: {
+export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform }: {
   tab: Tab; me: Admin & { roleName: string }; rights: Rights
   stats: Stats; shops: ShopRow[]; categories: Category[]; members: Admin[]
+  subs: SubsConfig; platform: Platform | null
 }) {
   const nav: { id: Tab; label: string; icon: string; show: boolean; lead: string }[] = [
     { id: 'home', label: 'الرئيسية', icon: 'home', show: true, lead: 'نظرة على المنشآت والطلبات.' },
     { id: 'shops', label: 'المحلات', icon: 'store', show: true, lead: 'المنشآت وفروعها وإطارها الأساسي.' },
+    { id: 'stats', label: 'الإحصائيات', icon: 'chart', show: true, lead: 'أرقام المنصة في آخر 30 يومًا.' },
+    { id: 'subs', label: 'الاشتراكات', icon: 'card', show: rights.subs, lead: 'السعر وفترة التجربة، واشتراك كل محل وفرع.' },
     { id: 'categories', label: 'الأنشطة', icon: 'tag', show: rights.categories, lead: 'يختار كل محل نشاطه منها، ولكل نشاط عبارة جاهزية.' },
     { id: 'members', label: 'الأعضاء', icon: 'users', show: rights.members, lead: 'المشرف له كل الصلاحيات، والمشغّل يدير المحلات فقط.' },
   ]
@@ -91,6 +97,8 @@ export default function Dashboard({ tab, me, rights, stats, shops, categories, m
       <main className="pane">
         {tab === 'home' && <><Head title={here.label} lead={here.lead} /><Home stats={stats} shops={shops} rights={rights} /></>}
         {tab === 'shops' && <Shops initial={shops} categories={categories} head={here} />}
+        {tab === 'stats' && platform && <><Head title={here.label} lead={here.lead} /><PlatformStats p={platform} shops={shops} subs={subs} /></>}
+        {tab === 'subs' && <Subs initialShops={shops} initialConfig={subs} head={here} />}
         {tab === 'categories' && <Categories initial={categories} head={here} />}
         {tab === 'members' && <Members initial={members} me={me.id} head={here} />}
       </main>
@@ -315,6 +323,152 @@ function Members({ initial, me, head }: { initial: Admin[]; me: string; head: He
             </div>
           </form>
         </Modal>
+      )}
+    </>
+  )
+}
+
+const SUB_STATE: Record<string, { label: string; cls: string }> = {
+  off: { label: 'مفتوح', cls: '' }, free: { label: 'مجاني', cls: 'on' }, trial: { label: 'تجربة', cls: 'on' }, active: { label: 'مدفوع', cls: 'on' },
+  due: { label: 'يقترب', cls: 'bell' }, expired: { label: 'منتهٍ', cls: 'stop' },
+}
+const shortDate = (t: number) => new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' }).format(t)
+const fullName = (x: ShopRow) => (x.org_name ? `${x.org_name}، ${x.name}` : x.name)
+
+/** الاشتراكات: الإعدادات العامة (تفعيل، سعر، تجربة، طريقة التجديد)، ثم اشتراك كل محل وفرع */
+function Subs({ initialShops, initialConfig, head }: { initialShops: ShopRow[]; initialConfig: SubsConfig; head: HeadInfo }) {
+  const [shops, setShops] = useState(initialShops)
+  const [cfg, setCfg] = useState(initialConfig)
+  const [saved, setSaved] = useState('')
+  const [renew, setRenew] = useState<ShopRow | null>(null)
+  const { error, busy, run } = useAction<{ config: SubsConfig; shops: ShopRow[] }>('/api/admin/subs', (r) => { setCfg(r.config); setShops(r.shops) })
+  const counts = shops.reduce<Record<string, number>>((n, x) => { const st = subOf(x, cfg).state; n[st] = (n[st] ?? 0) + 1; return n }, {})
+  return (
+    <>
+      <Head title={head.label} lead={head.lead} />
+      <details className="fold tint-amber" open={!cfg.on}>
+        <summary><span className="chip"><Icon name="card" /></span><span className="tt">إعدادات الاشتراك
+          <small>{cfg.on ? `مفعّل: ${priceText(cfg)}، تجربة ${cfg.trialDays} يومًا` : 'غير مفعّل: كل المحلات مفتوحة ولا يظهر لها شيء'}</small></span></summary>
+        <form className="in" onSubmit={(e) => { e.preventDefault(); setSaved(''); void run({ action: 'config', ...form(e), on: (e.currentTarget.elements.namedItem('on') as HTMLInputElement).checked }, () => setSaved('تم حفظ الإعدادات.')) }}>
+          <label className="check"><input type="checkbox" name="on" defaultChecked={cfg.on} />تفعيل الاشتراكات</label>
+          <p className="note">قبل التفعيل لا يرى المحل تبويب الاشتراك ولا أي تنبيه. عند التفعيل تبدأ فترة التجربة لكل المحلات الموجودة، ولكل فرع اشتراكه وحده.</p>
+          <div className="fields">
+            <label className="field">سعر الشهر (ريال)<small>لكل محل أو فرع</small>
+              <input name="price" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={cfg.price || ''} required /></label>
+            <label className="field">فترة التجربة (أيام)<small>مجانية قبل أول دفع</small>
+              <input name="trialDays" type="number" inputMode="numeric" min={0} max={365} defaultValue={cfg.trialDays} required /></label>
+            <label className="field full">طريقة التجديد<small>تظهر للمحل، مثل رقم واتساب أو حساب التحويل</small>
+              <input name="contact" maxLength={160} defaultValue={cfg.contact} placeholder="واتساب 05xxxxxxxx" /></label>
+          </div>
+          <div className="actions">
+            <button className="btn go" disabled={busy}>حفظ الإعدادات</button>
+            {saved && <p className="ok" role="status">{saved}</p>}
+            {!renew && error && <p className="error" role="alert">{error}</p>}
+          </div>
+        </form>
+      </details>
+      {cfg.on && (
+        <div className="tiles">
+          {(['trial', 'active', 'due', 'expired', 'free'] as const).map((k, i) => (
+            <div key={k} className={`tile tint-${['sky', 'mint', 'amber', 'rose', 'lilac'][i]}`}>
+              <span className="v">{counts[k] ?? 0}</span><span className="l">{SUB_STATE[k].label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <section className="panel">
+        <h2>اشتراك كل محل وفرع</h2>
+        {!cfg.on && <p className="note">فعّل الاشتراكات لتبدأ الحالات. يمكنك من الآن تجديد محل أو جعله مجانيًا.</p>}
+        <ul className="rows">
+          {shops.map((x) => {
+            const st = subOf(x, { ...cfg, on: true })
+            return (
+              <li key={x.id}>
+                <span className="t">{fullName(x)}<small>{st.plan === 'free' ? 'لا ينتهي' : st.until ? `${st.state === 'expired' ? 'انتهى' : 'ينتهي'} ${shortDate(st.until)}${st.state !== 'expired' ? `، بعد ${st.daysLeft} يوم` : ''}` : ''}</small></span>
+                <span className={`pill ${SUB_STATE[st.state].cls}`}>{SUB_STATE[st.state].label}</span>
+                <button className="btn quiet sm" onClick={() => setRenew(x)}>إدارة</button>
+              </li>
+            )
+          })}
+          {!shops.length && <li>لا توجد محلات بعد.</li>}
+        </ul>
+      </section>
+      {renew && (
+        <Modal title={`اشتراك «${fullName(renew)}»`} onClose={() => setRenew(null)}>
+          <form className="fields" onSubmit={(e) => { e.preventDefault(); void run({ action: 'renew', shop: renew.id, ...form(e) }, () => setRenew(null)) }}>
+            <label className="field full">تجديد مدفوع<small>يُضاف على ما تبقى من المدة، ويُسجَّل في السجل بسعر {priceText(cfg)}</small>
+              <select name="months" defaultValue="1">
+                {[1, 3, 6, 12].map((m) => <option key={m} value={m}>{m} شهر ({Math.round(m * cfg.price * 100) / 100} ريال)</option>)}
+              </select></label>
+            {error && <p className="error" role="alert">{error}</p>}
+            <div className="actions full">
+              <button className="btn go" disabled={busy}>تجديد</button>
+              <button type="button" className="btn quiet" disabled={busy} onClick={() => run({ action: 'free', shop: renew.id, free: renew.sub_plan !== 'free' }, () => setRenew(null))}>
+                {renew.sub_plan === 'free' ? 'إلغاء المجانية' : 'جعله مجانيًا'}</button>
+              <button type="button" className="btn stop" disabled={busy} onClick={async () => {
+                if (await ask({ tone: 'danger', title: `إيقاف اشتراك «${renew.name}»؟`, text: 'تتوقف إضافة الطلبات عنده فورًا. لا يُحذف شيء، ويعود بالتجديد.', ok: 'إيقاف', cancel: 'تراجع' })) void run({ action: 'stop', shop: renew.id }, () => setRenew(null))
+              }}>إيقاف الاشتراك</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/** إحصائيات المنصة: أرقام آخر 30 يومًا، والطلبات لكل يوم، وأعلى المحلات، وحالات الاشتراك */
+function PlatformStats({ p, shops, subs }: { p: Platform; shops: ShopRow[]; subs: SubsConfig }) {
+  const max = Math.max(1, ...p.days.map((d) => d.n))
+  const top = Math.max(1, ...p.top.map((t) => t.n))
+  const tiles = [
+    { label: 'طلبات 30 يومًا', value: p.month, icon: 'list', tint: 'mint' },
+    { label: 'طلبات 7 أيام', value: p.week, icon: 'chart', tint: 'sky' },
+    { label: 'متوسط التجهيز', value: p.prep ?? '—', unit: 'دقيقة', icon: 'clock', tint: 'amber' },
+    { label: 'متوسط التقييم', value: p.stars ?? '—', unit: 'من 5', icon: 'star', tint: 'rose' },
+    { label: 'بطاقات العملاء', value: p.customers, icon: 'users', tint: 'lilac' },
+    { label: 'إيراد 30 يومًا', value: p.revenue, unit: 'ريال', icon: 'card', tint: 'teal' },
+  ]
+  const states = shops.reduce<Record<string, number>>((n, x) => { const st = subOf(x, subs).state; n[st] = (n[st] ?? 0) + 1; return n }, {})
+  return (
+    <>
+      <div className="tiles">
+        {tiles.map((t) => (
+          <div key={t.label} className={`tile tint-${t.tint}`}>
+            <span className="ico"><Icon name={t.icon} /></span>
+            <span className="v">{t.value}{t.unit && t.value !== '—' && <small>{t.unit}</small>}</span>
+            <span className="l">{t.label}</span>
+          </div>
+        ))}
+      </div>
+      <section className="panel">
+        <h2>الطلبات في آخر 14 يومًا</h2>
+        <ol className="bars" aria-label="عدد الطلبات لكل يوم">
+          {p.days.map((d) => (
+            <li key={d.day} title={`${d.day}: ${d.n} طلب`}>
+              <span className="n">{d.n || ''}</span>
+              <span className="bar" style={{ blockSize: `${Math.round((d.n / max) * 100)}%` }} />
+              <span className="d">{Number(d.day.slice(8))}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="note">الرقم تحت كل عمود يوم الشهر. مُسلَّم: {p.delivered}، ملغى: {p.cancelled} (آخر 30 يومًا).</p>
+      </section>
+      <section className="panel">
+        <h2>أعلى المحلات في 30 يومًا</h2>
+        {p.top.length ? (
+          <ul className="hbars">
+            {p.top.map((t) => (
+              <li key={t.name}><span className="nm">{t.name}</span><span className="tr"><span style={{ inlineSize: `${Math.round((t.n / top) * 100)}%` }} /></span><b>{t.n}</b></li>
+            ))}
+          </ul>
+        ) : <p className="note">لا طلبات بعد.</p>}
+      </section>
+      {subs.on && (
+        <section className="panel">
+          <h2>الاشتراكات</h2>
+          <p>{(['trial', 'active', 'due', 'expired', 'free'] as const).map((k) => `${SUB_STATE[k].label}: ${states[k] ?? 0}`).join('، ')}.</p>
+          <p className="note">إجمالي الإيراد المسجَّل: {p.revenue_all} ريال.</p>
+        </section>
       )}
     </>
   )

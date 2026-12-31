@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { sessionShop } from '@/lib/http'
 import { type ArchiveRow, getShop, listArchive } from '@/lib/store'
+import { subsConfig } from '@/lib/subs'
 import { ShopShell } from '../nav'
 
 export const dynamic = 'force-dynamic'
@@ -24,7 +25,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
   const dayOf = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { timeZone: shop.timezone, weekday: 'long', day: 'numeric', month: 'long' })
   for (const r of rows) { const k = dayOf.format(r.created_at); groups.set(k, [...(groups.get(k) ?? []), r]) }
   return (
-    <ShopShell current="archive" name={shop.name} logo={shop.has_logo ? `/api/logo/${shop.org}` : '/icon-192.png'} sub={shop.org_id ? shop.branch_name : 'أرشيف الطلبات'}>
+    <ShopShell subs={(await subsConfig()).on} current="archive" name={shop.name} logo={shop.has_logo ? `/api/logo/${shop.org}` : '/icon-192.png'} sub={shop.org_id ? shop.branch_name : 'أرشيف الطلبات'}>
       <header className="pane-head">
         <div><h1>أرشيف الطلبات</h1><p>الطلبات المنتهية: المُسلَّمة والملغاة والتي لم تُستلم.</p></div>
         <nav className="seg" aria-label="الفترة">

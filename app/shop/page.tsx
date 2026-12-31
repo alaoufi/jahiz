@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { sessionShop } from '@/lib/http'
 import { getShop, listBoard } from '@/lib/store'
+import { renewText, subOf, subsConfig } from '@/lib/subs'
 import Board from './board'
 
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,11 @@ export default async function ShopPage() {
   const id = await sessionShop()
   const shop = id && (await getShop(id))
   if (!shop) redirect('/login')
-  return <Board initial={await listBoard(shop)} shop={{
+  const cfg = await subsConfig()
+  const sub = subOf(shop, cfg)
+  const notice = sub.state === 'expired' ? { stop: true, text: `انتهى اشتراك المحل. ${renewText(cfg)}.` }
+    : sub.state === 'due' ? { stop: false, text: `ينتهي ${sub.plan === 'trial' ? 'اشتراكك التجريبي' : 'اشتراكك'} خلال ${sub.daysLeft} يوم. ${renewText(cfg)}.` } : null
+  return <Board initial={await listBoard(shop)} subs={cfg.on} notice={notice} shop={{
     late: shop.late_minutes, goal: shop.stamp_goal, branch: shop.org_id ? shop.branch_name : null, located: shop.lat != null,
     profile: { id: shop.org, name: shop.name, logo: shop.has_logo ? 1 : 0 },
   }} />

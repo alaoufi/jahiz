@@ -2,6 +2,7 @@ import { can, currentAdmin, listShops } from '@/lib/admin'
 import { hashPassword } from '@/lib/auth'
 import { q } from '@/lib/db'
 import { body, fail, str } from '@/lib/http'
+import { startTrial, subsConfig } from '@/lib/subs'
 
 const int = (v: unknown, min: number, max: number, fallback: number) => {
   const n = Number(v)
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
       values (?1, ?2, ?3, ?4, ?5, ?6, (select id from categories where id = ?7), ?8) on conflict (slug) do nothing returning id`,
     [crypto.randomUUID(), slug, name, await hashPassword(password), dayStart, late, org ? null : category, org])
     if (!made.length) return fail(409, 'رمز المحل مستخدم.')
+    const subs = await subsConfig()
+    if (subs.on) await startTrial((made[0] as { id: string }).id, subs)
   }
   return Response.json({ shops: await listShops() })
 }

@@ -7,10 +7,10 @@ export type Admin = { id: string; username: string; name: string; role: Role }
 
 /** الصلاحيات: المشرف كل شيء، والمشغّل المحلات فقط */
 const RIGHTS: Record<Role, readonly string[]> = {
-  supervisor: ['shops', 'categories', 'members'],
+  supervisor: ['shops', 'categories', 'members', 'subs'],
   operator: ['shops'],
 }
-export const can = (a: Admin | null, right: 'shops' | 'categories' | 'members') => !!a && RIGHTS[a.role].includes(right)
+export const can = (a: Admin | null, right: 'shops' | 'categories' | 'members' | 'subs') => !!a && RIGHTS[a.role].includes(right)
 export const ROLE_NAMES: Record<Role, string> = { supervisor: 'مشرف', operator: 'مشغّل' }
 
 export async function currentAdmin() {
@@ -53,14 +53,16 @@ export type ShopRow = {
   id: string; slug: string; name: string; category: string | null; loyalty: number; has_logo: number
   orders_today: number; last_order: number | null; org_id: string | null; org_name: string | null
   category_id: string | null; day_start_hour: number; late_minutes: number
+  sub_until: number | null; sub_plan: 'paid' | 'free' | null; orders_month: number
 }
 export const listShops = () => q<ShopRow>(
   `select s.id, s.slug, s.name, c.name as category, m.loyalty, m.logo is not null as has_logo, s.org_id,
-     case when s.org_id is not null then m.name end as org_name, m.category_id, s.day_start_hour, s.late_minutes,
+     case when s.org_id is not null then m.name end as org_name, m.category_id, s.day_start_hour, s.late_minutes, s.sub_until, s.sub_plan,
+     (select count(*) from orders o where o.shop_id = s.id and o.created_at > ?2) as orders_month,
      (select count(*) from orders o where o.shop_id = s.id and o.created_at > ?1) as orders_today,
      (select max(created_at) from orders o where o.shop_id = s.id) as last_order
    from shops s join shops m on m.id = coalesce(s.org_id, s.id) left join categories c on c.id = m.category_id
-   order by m.name, s.org_id is not null, s.name`, [Date.now() - 86_400_000])
+   order by m.name, s.org_id is not null, s.name`, [Date.now() - 86_400_000, Date.now() - 30 * 86_400_000])
 
 /** أرقام اللوحة الرئيسية */
 export async function adminStats(now = Date.now()) {
