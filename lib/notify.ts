@@ -27,8 +27,14 @@ export async function syncCustomer(orderId: string, alert: boolean) {
       'select cu.phone from cards c join customers cu on cu.device_id = c.device_id where c.id = ?1', [order.card_id])
     if (who?.phone) await ring(who.phone, s.seconds)
   }
+  // تطبيق الآيفون أو الـ App Clip: إشعار بصوت والجوال مقفل
+  const apple = async () => {
+    if (!alert) return
+    const [who] = await q<{ device_id: string }>('select device_id from cards where id = ?1', [order.card_id])
+    if (who) await (await import('./apns')).pushApple(who.device_id, { title, body, url, tag: orderId })
+  }
   const results = await Promise.allSettled([
-    ringIt(),
+    ringIt(), apple(),
     alert ? pushWeb(order.card_id, done ? { title, body, url, tag: orderId } : { title, body, url, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : null,
     import('./apple-wallet').then(({ appleEnabled, syncApple }) => (appleEnabled() ? syncApple(order.card_id!) : null)),
     googleEnabled()

@@ -14,8 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
-          cd ios && xcodegen generate
+          # كل خطوة تفشل تكتب سببها كملاحظة على الفحص ليمكن قراءته من خارج GitHub
+          report() { tail -25 "$1" | while IFS= read -r line; do echo "::error::${line}"; done; }
+          brew install xcodegen > brew.log 2>&1 || { report brew.log; exit 1; }
+          cd ios
+          xcodegen generate > gen.log 2>&1 || { report gen.log; exit 1; }
+          cat gen.log
+          xcodebuild -version | tr '\n' ' ' | sed 's/^/::notice::/'
       - name: Build for simulator (unsigned)
         run: |
           cd ios
@@ -25,7 +30,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
           # الأخطاء تُكتب كملاحظات على الفحص ليمكن قراءتها من خارج GitHub
           grep -E "error:" build.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
-          grep -q "BUILD SUCCEEDED" build.log
+          if ! grep -q "BUILD SUCCEEDED" build.log; then
+            grep -qE "error:" build.log || tail -20 build.log | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          fi
       - name: Show App Clip size
         run: |
           cd ios

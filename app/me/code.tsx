@@ -17,6 +17,7 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
   const [apple, setApple] = useState(true)
   /** آيفون داخل سفاري (ليس من أيقونة الشاشة الرئيسية): التنبيهات لا تعمل هنا إطلاقًا */
   const [inSafari, setInSafari] = useState(false)
+  const [inApp, setInApp] = useState(false)
   const first = useRef(true)
 
   const load = useCallback(async () => {
@@ -35,12 +36,17 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
   useEffect(() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
     setApple(ios)
-    setInSafari(ios && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true))
+    // داخل تطبيق رِنّ للآيفون (أو الـ App Clip) الإشعارات من التطبيق نفسه، فلا خطوات ولا زر تفعيل
+    const native = /RinnApp/.test(navigator.userAgent)
+    setInApp(native)
+    setInSafari(ios && !native && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true))
+    const pushReady = () => void load()
+    window.addEventListener('rinn-push', pushReady)
     void load()
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 3000)
     const seen = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', seen)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen) }
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen); window.removeEventListener('rinn-push', pushReady) }
   }, [load])
   useEffect(() => {
     if (!me) return
@@ -66,7 +72,7 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
   // الإذن ممنوح من قبل: يُجدَّد الاشتراك بصمت عند كل فتح، فلا يضيع تنبيه بسبب اشتراك قديم أو مفتاح تغيّر
   const renewed = useRef(false)
   useEffect(() => {
-    if (!me || renewed.current) return
+    if (!me || renewed.current || /RinnApp/.test(navigator.userAgent)) return
     renewed.current = true
     void subscribePush(vapid, false).then(async (sub) => {
       if (sub) { await api('/api/me/push', sub); setMe((m) => m && { ...m, pushed: true }) }
@@ -148,11 +154,12 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
             <small>مرة واحدة فقط. يحتاج آيفون بنظام 16.4 أو أحدث.</small>
           </div>
         )}
-        {me && !inSafari && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
-        {me?.pushed && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق. <button className="linkish" onClick={test}>جرّب التنبيه</button></p>}
-        {me && !inSafari && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
+        {me && !inSafari && !inApp && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
+        {me?.pushed && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق.{!inApp && <> <button className="linkish" onClick={test}>جرّب التنبيه</button></>}</p>}
+        {me && inApp && !me.pushed && <p className="warn">الإشعارات متوقفة لهذا التطبيق. فعّلها من إعدادات الآيفون ليصلك تنبيه الجاهزية.</p>}
+        {me && !inSafari && !inApp && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
         {note && <p className="hint" role="status">{note}</p>}
-        {!inSafari && <details className="install">
+        {!inSafari && !inApp && <details className="install">
           <summary>احفظ الرمز على الشاشة الرئيسية</summary>
           <p>{apple ? 'اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية». يفتح رمزك بضغطة، ومنها تفعّل التنبيهات.'
             : 'افتح قائمة المتصفح ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق». يفتح رمزك بضغطة.'}</p>

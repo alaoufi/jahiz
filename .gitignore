@@ -17,3 +17,5 @@ android/build/
 ios/Rinn.xcodeproj/
 ios/Generated/
 ios/build.log
+ios/gen.log
+brew.log

@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { DEVICE_COOKIE, deviceKey, newToken, readDeviceKey } from '@/lib/auth'
+import { apnsLive, getApns } from '@/lib/apns'
 import { usesOf, vipUses } from '@/lib/customers'
 import { q } from '@/lib/db'
 import { body, cookieOptions, deviceId, fail, str } from '@/lib/http'
@@ -22,7 +23,8 @@ export async function POST(req: Request) {
   // بلا تسجيل لا يُنشأ رمز ولا تُحفظ هوية للجوال
   if (!device || !me?.phone) return Response.json({ register: true })
   if (!(await deviceId())) (await cookies()).set(DEVICE_COOKIE, device, cookieOptions(60 * 60 * 24 * 400))
-  const pushed = (await q('select 1 from customer_subs where device_id = ?1 limit 1', [device])).length > 0
+  // تنبيهات المتصفح، أو تنبيهات تطبيق الآيفون ما دام إذنه ساريًا
+  const pushed = (await q('select 1 from customer_subs where device_id = ?1 limit 1', [device])).length > 0 || apnsLive(await getApns(device))
   const uses = await usesOf(device), vip = await vipUses()
   return Response.json({ uses, vip: vip > 0 && uses >= vip, code: me.code, key: deviceKey(device), pushed, wallet: !!me.google_saved, orders: await liveOrders(device) })
 }
