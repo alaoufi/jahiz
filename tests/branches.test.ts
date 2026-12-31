@@ -51,7 +51,8 @@ test('الولاء لفروع مختارة: الفرع المستثنى لا ي�
   const card = (await s.claim(order, 'phone-9'))!
   await s.act('o2b', order.id, 'ready'); await s.act('o2b', order.id, 'pickup')
   expect((await s.getCard(card.id))!.stamps).toBe(0)
-  expect((await s.listBoard(shop))[0].stamps).toBeNull()
+  expect(await s.listBoard(shop)).toEqual([])
+  expect((await s.listArchive('o2b', 1)).length).toBe(1)
 })
 
 test('طلبان متزامنان لأخذ الطلب: لا بطاقة يتيمة للجوال الثاني', async () => {
@@ -64,12 +65,18 @@ test('طلبان متزامنان لأخذ الطلب: لا بطاقة يتيم�
   expect((await q(`select count(*) as n from cards where shop_id = 'rc'`))[0].n).toBe(1)
 })
 
-test('شاشة المحل تعمل مع أكثر من 100 طلب مُسلَّم في اليوم', async () => {
+test('الرئيسية للطلبات الحية فقط، والمُسلَّم يذهب للأرشيف مهما كثر', async () => {
   await q(`insert into shops (id, slug, name, password_hash) values ('big', 'big', 'زحمة', 'x')`)
   const shop = (await s.getShop('big'))!
   for (let i = 0; i < 120; i++) {
     const o = await s.createOrder(shop, Date.now())
-    await q(`update orders set status = 'picked_up', picked_at = ?2 where token = ?1`, [o.token, Date.now()])
+    await q(`update orders set status = 'picked_up', ready_at = created_at + 300000, picked_at = ?2 where token = ?1`, [o.token, Date.now()])
   }
-  expect((await s.listBoard(shop)).length).toBe(120)
+  await s.createOrder(shop, Date.now())
+  expect((await s.listBoard(shop)).map((o) => o.label)).toEqual(['121'])
+  expect((await s.listArchive('big', 1)).length).toBe(120)
+  const st = await s.shopStats(shop)
+  expect(st).toMatchObject({ today: 121, week: 121, delivered: 120, cancelled: 0, prep: 5 })
+  expect(st.days.length).toBe(14)
+  expect(st.days[13].n).toBe(121)
 })

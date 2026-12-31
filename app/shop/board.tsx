@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import type { BoardOrder } from '@/lib/store'
 import { ApiError, api } from '../client'
 import { ask } from '../dialog'
+import { ShopTabs, logout } from './nav'
 
 const UNDO_MS = 2500 // مهلة التراجع قبل إرسال التنبيه: قصيرة حتى لا يتأخر على العميل
 const minutes = (s: number) => {
@@ -82,7 +83,9 @@ export default function Board({ shop, initial }: Props) {
 
   const preparing = orders.filter((o) => o.status === 'preparing')
   const ready = orders.filter((o) => o.status === 'ready')
-  const done = orders.filter((o) => o.status === 'picked_up')
+  // كلما زاد عدد الطلبات الحية صغرت البطاقات، ليظهر أكبر عدد ممكن دون تمرير
+  const live = preparing.length + ready.length
+  const density = live > 24 ? 'd3' : live > 10 ? 'd2' : live > 4 ? 'd1' : 'd0'
   const open = orders.find((o) => o.id === sheet)
 
   return (
@@ -90,8 +93,8 @@ export default function Board({ shop, initial }: Props) {
       <header className="top">
         {!!shop.profile.logo && <img className="logo" src={`/api/logo/${shop.profile.id}?v=${shop.profile.logo}`} alt="" />}
         <h1>{shop.profile.name}{shop.branch && <small> · {shop.branch}</small>}</h1>
-        <a href="/shop/settings">إدارة المحل</a>
-        <button onClick={async () => { await api('/api/logout', {}).catch(() => {}); location.href = '/login' }}>خروج</button>
+        <ShopTabs current="home" />
+        <button onClick={logout}>خروج</button>
       </header>
       {error && <p className="offline" role="alert">{error}</p>}
       <Locate located={shop.located} />
@@ -103,7 +106,7 @@ export default function Board({ shop, initial }: Props) {
         <input value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={20} inputMode="text" dir="ltr"
           placeholder="رقم الفاتورة" title="اختياري: اتركه فارغًا للرقم الآلي" aria-label="رقم الفاتورة، اختياري، اتركه فارغًا للرقم الآلي" />
       </form>
-      <div className="lanes">
+      <div className={`lanes ${density}`}>
         <details className="fold lane tint-amber" open>
           <summary>قيد التحضير <span className="count">{preparing.length}</span></summary>
           {!preparing.length && <p className="none">لا توجد طلبات. اضغط «طلب جديد» ليظهر الرقم والرمز.</p>}
@@ -125,7 +128,7 @@ export default function Board({ shop, initial }: Props) {
         </details>
         <details className="fold lane tint-mint" open>
           <summary>جاهزة تنتظر العميل <span className="count">{ready.length}</span></summary>
-          {!ready.length && <p className="none">اضغط رقم الطلب عند جاهزيته لينتقل هنا ويصل التنبيه للعميل.</p>}
+          {!ready.length && <p className="none">اضغط رقم الطلب عند جاهزيته لينتقل هنا ويصل التنبيه للعميل. بعد التسليم ينتقل إلى الأرشيف.</p>}
           <div className="grid">
             {ready.map((o) => (
               <article key={o.id} className="ticket ready">
@@ -135,20 +138,6 @@ export default function Board({ shop, initial }: Props) {
                   <span className="wait">جاهز {minutes(o.ready_for ?? 0)}، اضغط عند التسليم</span>
                 </button>
                 <Foot o={o} goal={goal} onOpen={() => setSheet(o.id)} />
-              </article>
-            ))}
-          </div>
-        </details>
-        <details className="fold lane quiet">
-          <summary>تم تسليمها اليوم <span className="count">{done.length}</span></summary>
-          {!done.length && <p className="none">اضغط الطلب الجاهز عند تسليمه، أو يؤكد العميل استلامه من جواله، فيظهر هنا.</p>}
-          <div className="grid">
-            {done.map((o) => (
-              <article key={o.id} className="ticket done" aria-label={`الطلب ${o.label} تم تسليمه`}>
-                <div className="main">
-                  <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
-                  <span className="wait">✓ تم التسليم {minutes(o.picked_for ?? 0)}{o.stars ? ` · ${'★'.repeat(o.stars)}` : ''}</span>
-                </div>
               </article>
             ))}
           </div>

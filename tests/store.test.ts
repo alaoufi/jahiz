@@ -116,14 +116,15 @@ test('رقم الفاتورة يظهر بدل الرقم الآلي، والفا
   expect((await s.listBoard(id)).map((o) => o.label)).toEqual([auto.label, 'INV-77'])
 })
 
-test('الطلب المستلم ينتقل إلى «تم تسليمها اليوم» ولا يعود للانتظار', async () => {
+test('الطلب المستلم يخرج من الرئيسية إلى الأرشيف ولا يعود للانتظار', async () => {
   const id = await make('done')
   const o = await s.createOrder(id, Date.now(), '501')
   expect(await s.act(id.id, o.id, 'ready')).toBe(true)
   expect(await s.act(id.id, o.id, 'pickup')).toBe(true)
-  const [row] = await s.listBoard(id)
+  expect(await s.listBoard(id)).toEqual([])
+  const [row] = await s.listArchive(id.id, 1)
   expect(row).toMatchObject({ label: '501', status: 'picked_up' })
-  expect(row.picked_for).toBeGreaterThanOrEqual(0)
+  expect(row.picked_at).toBeGreaterThanOrEqual(row.ready_at!)
   expect((await s.getOrder(o.token))!.status).toBe('picked_up')
   expect(await s.act(id.id, o.id, 'pickup')).toBe(false)
 })

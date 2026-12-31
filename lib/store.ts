@@ -123,6 +123,7 @@ export async function createOrder(shop: Shop, at = Date.now(), invoice: string |
   return { ...o, label: String(o.label) }
 }
 
+/** الطلبات الحية فقط (قيد التحضير والجاهزة). ما انتهى يذهب للأرشيف */
 export async function listBoard(shop: Shop) {
   const now = Date.now()
   const [, rows] = await batch([
@@ -136,12 +137,10 @@ export async function listBoard(shop: Shop) {
         case when m.loyalty = 0 or s.loyalty_off = 1 then null
           when m.loyalty_days is not null and c.stamps_since < ?2 - m.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
         (coalesce(c.google_saved, 0)
-          or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts,
-        (select r.stars from ratings r where r.order_id = o.id) as stars
+          or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
       from orders o join shops s on s.id = o.shop_id join ${BRAND} left join cards c on c.id = o.card_id
-      where o.shop_id = ?1 and (o.status in ('preparing', 'ready')
-        or (o.status = 'picked_up' and o.business_day = ?3))
-      order by o.status = 'picked_up', o.business_day, o.number`, [shop.id, now, businessDay(shop, now)]],
+      where o.shop_id = ?1 and o.status in ('preparing', 'ready')
+      order by o.business_day, o.number`, [shop.id, now]],
   ])
   return rows as BoardOrder[]
 }
@@ -284,4 +283,43 @@ export async function setLoyaltyBranches(org: string, off: string[]) {
     ['update shops set loyalty_off = 0 where id = ?1 or org_id = ?1', [org]],
     ...off.map((id): [string, string[]] => ['update shops set loyalty_off = 1 where id = ?1 and (id = ?2 or org_id = ?2)', [id, org]]),
   ])
+}
+
+/** أرشيف الطلبات المنتهية (مُسلَّمة، ملغاة، منتهية) لآخر عدد من الأيام، الأحدث أولًا */
+export type ArchiveRow = {
+  id: string; label: string; status: Status; created_at: number; ready_at: number | null; picked_at: number | null
+  stars: number | null; note: string | null
+}
+export const listArchive = (shopId: string, days: number, now = Date.now()) => q<ArchiveRow>(
+  `select o.id, cast(coalesce(o.invoice, o.number) as text) as label, o.status, o.created_at, o.ready_at, o.picked_at,
+     r.stars, r.note
+   from orders o left join ratings r on r.order_id = o.id
+   where o.shop_id = ?1 and o.status in ('picked_up', 'cancelled', 'expired') and o.created_at > ?2
+   order by o.created_at desc limit 300`, [shopId, now - days * DAY])
+
+/** إحصائيات المحل: اليوم وآخر 7 و30 يومًا، ومتوسطات التجهيز والانتظار، والتقييم، وعدد كل يوم */
+export async function shopStats(shop: Shop, now = Date.now()) {
+  const today = businessDay(shop, now)
+  const [[t], daily] = await batch([
+    [`select
+        (select count(*) from orders where shop_id = ?1 and business_day = ?2) as today,
+        (select count(*) from orders where shop_id = ?1 and created_at > ?3) as week,
+        (select count(*) from orders where shop_id = ?1 and created_at > ?4) as month,
+        (select count(*) from orders where shop_id = ?1 and created_at > ?4 and status = 'picked_up') as delivered,
+        (select count(*) from orders where shop_id = ?1 and created_at > ?4 and status = 'cancelled') as cancelled,
+        (select round(avg((ready_at - created_at) / 60000.0), 1) from orders where shop_id = ?1 and created_at > ?4 and ready_at is not null) as prep,
+        (select round(avg((picked_at - ready_at) / 60000.0), 1) from orders where shop_id = ?1 and created_at > ?4 and picked_at is not null and ready_at is not null) as wait,
+        (select round(avg(stars), 1) from ratings where shop_id = ?1 and at > ?4) as stars,
+        (select count(*) from ratings where shop_id = ?1 and at > ?4) as ratings`,
+    [shop.id, today, now - 7 * DAY, now - 30 * DAY]],
+    [`select business_day as day, count(*) as n from orders where shop_id = ?1 and created_at > ?2
+      group by business_day order by business_day`, [shop.id, now - 14 * DAY]],
+  ])
+  // آخر 14 يوم عمل متتالية، واليوم بلا طلبات يظهر صفرًا
+  const counts = new Map((daily as { day: string; n: number }[]).map((d) => [d.day, d.n]))
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const day = new Date(Date.parse(`${today}T00:00:00Z`) - (13 - i) * DAY).toISOString().slice(0, 10)
+    return { day, n: counts.get(day) ?? 0 }
+  })
+  return { ...(t as { today: number; week: number; month: number; delivered: number; cancelled: number; prep: number | null; wait: number | null; stars: number | null; ratings: number }), days }
 }

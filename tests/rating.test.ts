@@ -13,7 +13,7 @@ test('التقييم: بعد الاستلام فقط، ومرة واحدة، و�
   expect(await s.rateOrder(order.id, 4, 'ممتاز')).toBe(true)
   expect(await s.rateOrder(order.id, 1, null)).toBe(false) // مرة واحدة
   expect(await s.getRating(order.id)).toEqual({ stars: 4, note: 'ممتاز' })
-  expect((await s.listBoard(shop)).find((b) => b.id === order.id)?.stars).toBe(4)
+  expect((await s.listArchive(shop.id, 1)).find((b) => b.id === order.id)).toMatchObject({ stars: 4, note: 'ممتاز', status: 'picked_up' })
 })
 
 test('بطاقة قوقل مختصرة: الحالة كبيرة، ورابط التقييم بعد الاستلام فقط', async () => {

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ApiError, api } from '../../client'
 import { ask } from '../../dialog'
 import { Icon } from '../../ui'
+import { ShopShell } from '../nav'
 
 /** يقرأ الإحداثيات من رابط خرائط قوقل (@24.7,46.6 أو q=24.7,46.6) أو من نص «24.7, 46.6» */
 export function parseCoords(text: string): [number, number] | null {
@@ -30,22 +31,7 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
   const [shop, setShop] = useState(initial)
   const logo = shop.profile.logo ? `/api/logo/${shop.profile.id}?v=${shop.profile.logo}` : '/icon-192.png'
   return (
-    <div className="dash">
-      <aside className="side">
-        <a className="back" href="/shop" aria-label="رجوع إلى شاشة الطلبات"><Icon name="back" /></a>
-        <div className="brand-row"><img src={logo} alt="" /><b>{shop.profile.name}</b><small>{branch ?? 'إدارة المحل'}</small></div>
-        <nav aria-label="أقسام إدارة المحل">
-          <a href="/shop"><Icon name="home" />الرئيسية</a>
-          {!branch && <a href="#profile" onClick={() => openFold('profile')}><Icon name="store" />هوية المحل</a>}
-          {!branch && <a href="#loyalty" onClick={() => openFold('loyalty')}><Icon name="gift" />بطاقة الولاء</a>}
-          <a href="#place" onClick={() => openFold('place')}><Icon name="pin" />الموقع</a>
-        </nav>
-        <div className="me">
-          <span><small>رِنّ RINN</small></span>
-          <button onClick={async () => { await api('/api/logout', {}).catch(() => {}); location.href = '/login' }}>خروج</button>
-        </div>
-      </aside>
-      <main className="pane">
+    <ShopShell current="settings" name={shop.profile.name} logo={logo} sub={branch ?? 'إدارة المحل'}>
         <header className="pane-head"><div>
           <h1>{branch ? `إدارة ${branch}` : 'إدارة المحل'}</h1>
           <p>{branch ? 'هذا فرع: الشعار والاسم والنشاط والعبارة والولاء تُدار من حساب المنشأة الرئيسية.' : 'ما يراه عميلك: الشعار والاسم والعبارات، وبطاقة الولاء، وموقع المحل.'}</p>
@@ -53,14 +39,11 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
         {!branch && <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />}
         {!branch && <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />}
         <PlaceForm name={shop.profile.name} place={shop.place} branchOnly={!!branch} onSaved={(place) => setShop({ ...shop, place })} />
-      </main>
-    </div>
+    </ShopShell>
   )
 }
 
 /** قسم قابل للطي: العنوان ووصفه في السطر، والحقول تظهر عند الفتح */
-const openFold = (id: string) => { const d = document.getElementById(id) as HTMLDetailsElement | null; if (d) d.open = true }
-
 function Section({ id, title, lead, open, icon, tint, children }: { id: string; title: string; lead: string; open?: boolean; icon: string; tint: string; children: React.ReactNode }) {
   return (
     <details className={`fold tint-${tint}`} id={id} open={open} name="settings">

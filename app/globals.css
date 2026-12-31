@@ -392,3 +392,58 @@ dialog.msg p { color: var(--soft); font-size: var(--f-s); margin-top: 6px; }
 .thanks-badge svg { width: 28px; height: 28px; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .25)); }
 .thanks p { font-size: var(--f-l); font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
 .thanks small { display: block; margin-top: 4px; }
+
+/* تبويبات المحل في الرئيسية: روابط في الترويسة على الشاشات الواسعة، وشريط سفلي على الجوال */
+.tabbar { display: flex; gap: 14px; }
+.tabbar a { display: inline-flex; align-items: center; gap: 6px; }
+.tabbar a svg { width: 16px; height: 16px; }
+.tabbar a[aria-current] { color: #fff; }
+@media (max-width: 860px) {
+  .tabbar { position: fixed; inset-inline: 0; bottom: 0; z-index: 5; gap: 0; background: var(--card); box-shadow: 0 -1px 0 var(--line), 0 -10px 24px -16px rgb(18 49 44 / .3); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .top .tabbar a { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; font-weight: 500; color: var(--soft); border-radius: 12px; text-align: center; }
+  .top .tabbar a svg { width: 20px; height: 20px; }
+  .top .tabbar a[aria-current] { background: var(--t-mint); color: var(--i-mint); }
+  .board { padding-bottom: 92px; }
+}
+
+/* كثافة البطاقات: كلما زادت الطلبات الحية صغرت البطاقة */
+.lanes.d1 .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.lanes.d1 .ticket .num { font-size: 26px; }
+.lanes.d1 .ticket .main { min-height: 62px; padding: 8px 10px 7px; }
+.lanes.d2 .grid { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; }
+.lanes.d2 .ticket { --notch: 5px; border-radius: 11px; }
+.lanes.d2 .ticket .num { font-size: 21px; }
+.lanes.d2 .ticket .num.long { font-size: 13px; }
+.lanes.d2 .ticket .main { min-height: 48px; padding: 6px 8px 5px; border-radius: 11px 11px 0 0; }
+.lanes.d2 .ticket .wait { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lanes.d2 .ticket:has(.foot) { --tear: calc(100% - 26px); }
+.lanes.d2 .ticket .foot { height: 26px; padding-inline-start: 8px; font-size: 10px; }
+.lanes.d2 .ticket .foot span { display: none; }
+.lanes.d2 .ticket .foot button { padding: 0 8px; flex: 1; }
+.lanes.d3 .grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; }
+.lanes.d3 .ticket { -webkit-mask: none; mask: none; border-radius: 10px; }
+.lanes.d3 .ticket .num { font-size: 17px; text-align: center; }
+.lanes.d3 .ticket .num.long { font-size: 11px; }
+.lanes.d3 .ticket .main { min-height: 40px; padding: 5px 4px; border-radius: 10px; justify-items: center; align-content: center; }
+.lanes.d3 .ticket .wait { display: none; }
+.lanes.d3 .ticket .foot { height: 20px; border-top-width: 1px; padding: 0; font-size: 9.5px; }
+.lanes.d3 .ticket .foot span { display: none; }
+.lanes.d3 .ticket .foot button { padding: 0; flex: 1; font-weight: 500; color: var(--soft); }
+
+/* الأرشيف والإحصائيات */
+.seg { display: inline-flex; background: var(--card); border-radius: 12px; padding: 3px; box-shadow: var(--shadow); }
+.seg a { padding: 6px 12px; border-radius: 9px; font-size: var(--f-s); font-weight: 500; text-decoration: none; color: var(--soft); white-space: nowrap; }
+.seg a[aria-current] { background: var(--ink); color: #fff; }
+.rows.arch li { justify-content: flex-start; }
+.rows.arch li:last-child { justify-content: flex-start; }
+.rows.arch .no { min-width: 44px; font-size: var(--f-l); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rows.arch .t { flex: 1; display: grid; min-width: 0; font-weight: 400; }
+.rows.arch .t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stars-sm { color: var(--bell); font-size: 12px; letter-spacing: -1px; direction: ltr; }
+.pill.stop { background: var(--t-rose); color: #8f2118; }
+.bars { list-style: none; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; align-items: end; height: 150px; }
+.bars li { display: grid; grid-template-rows: 16px 1fr 16px; justify-items: center; height: 100%; min-width: 0; }
+.bars .n { font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.bars .bar { align-self: end; width: min(22px, 100%); min-block-size: 2px; border-radius: 4px 4px 0 0; background: var(--i-teal); transition: filter .15s; }
+.bars li:hover .bar { filter: brightness(1.25); }
+.bars .d { font-size: 9.5px; color: var(--soft); white-space: nowrap; overflow: hidden; max-width: 100%; }
