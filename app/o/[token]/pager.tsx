@@ -19,21 +19,29 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
   const [installable, setInstallable] = useState(false)
   const live = o.status === 'preparing' || o.status === 'ready'
 
-  /** رنّة قوية: ثلاث نغمات صاعدة بموجة حادة وصوت مرتفع، مع اهتزاز طويل */
+  /** أعلى رنّة يسمح بها المتصفح: نغمات حادة في النطاق الذي تُبرزه سماعة الجوال (2–3 كيلوهرتز)،
+   *  كل نغمة بموجتين مربعتين، عبر ضاغط يرفع الصوت لأقصاه دون تشويش، مع اهتزاز طويل */
   const chime = useCallback(() => {
-    navigator.vibrate?.([600, 200, 600, 200, 600, 200, 1000])
+    navigator.vibrate?.([700, 150, 700, 150, 700, 150, 1200])
     const ctx = audio.current
     if (!ctx) return
     void ctx.resume()
-    ;[0, 0.22, 0.44, 0.9, 1.12, 1.34].forEach((at, i) => {
-      const osc = ctx.createOscillator(), gain = ctx.createGain()
-      osc.type = 'square'
-      osc.frequency.value = [880, 1175, 1568][i % 3]
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at)
-      gain.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + at + 0.02)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.2)
-      osc.connect(gain).connect(ctx.destination)
-      osc.start(ctx.currentTime + at); osc.stop(ctx.currentTime + at + 0.22)
+    const loud = ctx.createDynamicsCompressor()
+    loud.threshold.value = -24; loud.knee.value = 0; loud.ratio.value = 20; loud.attack.value = 0.001; loud.release.value = 0.05
+    loud.connect(ctx.destination)
+    ;[0, 0.3, 0.6, 1.05, 1.35, 1.65].forEach((at, i) => {
+      const f = [2093, 2637, 3136][i % 3], t = ctx.currentTime + at
+      const gain = ctx.createGain()
+      gain.gain.setValueAtTime(0.0001, t)
+      gain.gain.exponentialRampToValueAtTime(1, t + 0.015)
+      gain.gain.setValueAtTime(1, t + 0.22)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28)
+      gain.connect(loud)
+      for (const freq of [f, f / 2]) {
+        const osc = ctx.createOscillator()
+        osc.type = 'square'; osc.frequency.value = freq
+        osc.connect(gain); osc.start(t); osc.stop(t + 0.3)
+      }
     })
   }, [])
 
@@ -44,13 +52,13 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
     return () => window.removeEventListener('pointerdown', unlock)
   }, [])
 
-  /** يكرر الرنّة حتى يوقفها العميل أو يستلم، وبحد أقصى دقيقة */
+  /** يكرر الرنّة بلا فواصل تقريبًا حتى يوقفها العميل أو يستلم، وبحد أقصى دقيقتان */
   const [ringing, setRinging] = useState(false)
   useEffect(() => {
     if (!ringing) return
     chime()
-    const t = setInterval(chime, 2400)
-    const stop = setTimeout(() => setRinging(false), 60_000)
+    const t = setInterval(chime, 2100)
+    const stop = setTimeout(() => setRinging(false), 120_000)
     return () => { clearInterval(t); clearTimeout(stop); navigator.vibrate?.(0) }
   }, [ringing, chime])
 
