@@ -1,6 +1,7 @@
 import { createHash, createHmac } from 'node:crypto'
 import forge from 'node-forge'
 import { zipSync } from 'fflate'
+import { safeEqual } from './auth'
 import { q } from './db'
 import { appUrl } from './env'
 import { adminKey } from './keys'
@@ -44,7 +45,7 @@ const passType = () => process.env.APPLE_PASS_TYPE_ID!
 const pem = (v: string) => (v.includes('-----BEGIN') ? v : Buffer.from(v.trim(), 'base64').toString('utf8'))
 /** رمز ثابت لكل بطاقة، تقدّمه المحفظة عند طلب التحديث */
 export const passAuth = (cardId: string) => createHmac('sha256', adminKey()).update(`apple:${cardId}`).digest('hex')
-export const validAuth = (header: string | null, cardId: string) => header === `ApplePass ${passAuth(cardId)}`
+export const validAuth = (header: string | null, cardId: string) => safeEqual(header ?? '', `ApplePass ${passAuth(cardId)}`)
 
 const hex = (c: string) => `rgb(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)})`
 const COLORS: Record<string, string> = { ready: '#0B8F4D', picked_up: '#4A5A56', cancelled: '#4A5A56' }

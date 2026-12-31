@@ -38,27 +38,34 @@ export async function checkPassword(password: string, stored: string) {
   return timingSafeEqual(await scryptAsync(password, salt, 32, { N: Number(cost) }), Buffer.from(hash, 'hex'))
 }
 
-export function makeSession(shopId: string, now = Date.now()) {
-  const body = `${shopId}.${Math.floor(now / 1000) + SESSION_SECONDS}`
+/** بصمة كلمة المرور داخل الجلسة: تغيير كلمة المرور ينهي كل الجلسات القديمة */
+export const pwStamp = (passwordHash: string) => sign('pw', passwordHash).slice(0, 16)
+
+export function makeSession(shopId: string, stamp: string, now = Date.now()) {
+  const body = `${shopId}.${Math.floor(now / 1000) + SESSION_SECONDS}.${stamp}`
   return `${body}.${sign('session', body)}`
 }
 
 export function readSession(value: string | undefined, now = Date.now()) {
-  const [shopId, exp, mac] = (value ?? '').split('.')
-  if (!shopId || !exp || !mac) return null
-  if (!safeEqual(mac, sign('session', `${shopId}.${exp}`))) return null
-  return Number(exp) * 1000 > now ? shopId : null
+  const [id, exp, stamp, mac] = (value ?? '').split('.')
+  if (!id || !exp || !stamp || !mac) return null
+  if (!safeEqual(mac, sign('session', `${id}.${exp}.${stamp}`))) return null
+  return Number(exp) * 1000 > now ? { id, stamp } : null
 }
+
+/** كلمة مرور وهمية تُفحص عند حساب غير موجود، حتى لا يكشف زمن الرد وجود الحساب */
+let dummy: Promise<string> | undefined
+export const dummyHash = () => (dummy ??= hashPassword('no-such-account'))
 
 /** جلسة عضو الإدارة العامة: 12 ساعة، بتوقيع مستقل عن جلسة المحل */
 export const ADMIN_COOKIE = 'rinn_admin'
 export const ADMIN_SECONDS = 60 * 60 * 12
-export function makeAdminSession(adminId: string, now = Date.now()) {
-  const body = `${adminId}.${Math.floor(now / 1000) + ADMIN_SECONDS}`
+export function makeAdminSession(adminId: string, stamp: string, now = Date.now()) {
+  const body = `${adminId}.${Math.floor(now / 1000) + ADMIN_SECONDS}.${stamp}`
   return `${body}.${sign('admin', body)}`
 }
 export function readAdminSession(value: string | undefined, now = Date.now()) {
-  const [id, exp, mac] = (value ?? '').split('.')
-  if (!id || !exp || !mac || !safeEqual(mac, sign('admin', `${id}.${exp}`))) return null
-  return Number(exp) * 1000 > now ? id : null
+  const [id, exp, stamp, mac] = (value ?? '').split('.')
+  if (!id || !exp || !stamp || !mac || !safeEqual(mac, sign('admin', `${id}.${exp}.${stamp}`))) return null
+  return Number(exp) * 1000 > now ? { id, stamp } : null
 }

@@ -57,7 +57,7 @@ test('دورة كاملة: ربط، جاهز، استلام، ختم واحد، 
 
 test('أول جوال يمسح الرمز هو صاحب الطلب', async () => {
   const o = await s.createOrder(shop)
-  const first = await s.claim((await s.getOrder(o.token))!, 'one')
+  const first = (await s.claim((await s.getOrder(o.token))!, 'one'))!
   await s.claim((await s.getOrder(o.token))!, 'two')
   expect((await s.getOrder(o.token))!.card_id).toBe(first.id)
 })
@@ -66,13 +66,13 @@ test('محل لا يستطيع لمس طلبات محل آخر أو بطاقات
   const o = await s.createOrder(shop)
   for (const a of ['ready', 'cancel'] as const) expect(await s.act(other.id, o.id, a)).toBe(false)
   const theirs = await s.createOrder(other)
-  const card = await s.claim((await s.getOrder(theirs.token))!, 'x')
+  const card = (await s.claim((await s.getOrder(theirs.token))!, 'x'))!
   expect(await s.linkCard(shop.id, o.id, card.token)).toBe(false)
 })
 
 test('الجلسة المزورة أو المنتهية مرفوضة', () => {
-  const good = auth.makeSession('id1')
-  expect(auth.readSession(good)).toBe('id1')
+  const good = auth.makeSession('id1', 'st')
+  expect(auth.readSession(good)).toEqual({ id: 'id1', stamp: 'st' })
   expect(auth.readSession(good.replace('id1', 'id2'))).toBeNull()
   expect(auth.readSession(good, Date.now() + 40 * 864e5)).toBeNull()
   expect(auth.readSession(undefined)).toBeNull()

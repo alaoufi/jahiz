@@ -12,6 +12,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
   const [offline, setOffline] = useState(false)
   const [armed, setArmed] = useState(false)
   const [note, setNote] = useState('')
+  const [receiving, setReceiving] = useState(false)
   const [apple, setApple] = useState(true)
   const audio = useRef<AudioContext | null>(null)
   const heard = useRef(initial.status === 'ready' ? initial.reminds : -1)
@@ -54,7 +55,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
     if (!live) return
     const poll = () => api<CustomerView>(`/api/o/${token}`)
       .then((v) => { setO(v); setOffline(false) }, () => setOffline(true))
-    const t = setInterval(poll, 4000)
+    const t = setInterval(poll, 3000)
     const seen = () => { if (!document.hidden) void poll() }
     document.addEventListener('visibilitychange', seen)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen) }
@@ -92,14 +93,24 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
 
   return (
     <main className={`pager ${o.status === 'ready' ? 'ready' : live ? '' : 'done'}`}>
-      {o.logo && <img className="brand" src={o.logo} alt="" />}
-      <p className="shop">{o.shop}</p>
-      <div className="face" aria-live="assertive">
-        <p>رقم طلبك</p>
-        <div className="big" style={{ "--n": Math.max(3, o.number.length) } as React.CSSProperties}>{o.number}</div>
-        <h1>{title}</h1>
-        {o.status === 'ready' && <p>تفضل بالاستلام من الكاونتر</p>}
+      <p className="who">{o.logo && <img className="brand" src={o.logo} alt="" />}{o.shop}</p>
+      <div className="stub-wrap">
+        <div className="stub" aria-live="assertive">
+          <div className="face">
+            <p>رقم طلبك</p>
+            <div className="big" style={{ "--n": Math.max(3, o.number.length) } as React.CSSProperties}>{o.number}</div>
+          </div>
+          <div className="state"><h1>{title}</h1></div>
+        </div>
       </div>
+      {o.status === 'ready' && <p className="sub">تفضل بالاستلام من الكاونتر</p>}
+      {o.status === 'ready' && o.mine && (
+        <button className="btn received" disabled={receiving} onClick={async () => {
+          setReceiving(true)
+          try { setO(await api<CustomerView>(`/api/o/${token}/received`, {})) } catch { setOffline(true) }
+          setReceiving(false)
+        }}>استلمت طلبي</button>
+      )}
       <div className="panel">
         {offline && live && <p role="alert"><b>انقطع الاتصال، نحاول من جديد.</b></p>}
         {o.status === 'preparing' && !armed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}

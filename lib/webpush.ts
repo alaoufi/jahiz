@@ -14,10 +14,10 @@ export function validEndpoint(value: unknown): value is string {
   } catch { return false }
 }
 
-export async function pushWeb(cardId: string, payload: { title: string; body: string; url: string; tag: string }) {
+export async function pushWeb(cardId: string, payload: { title: string; body: string; url: string; tag: string; done?: string }) {
   const subs = await q<{ endpoint: string; p256dh: string; auth: string }>(
-    'select endpoint, p256dh, auth from push_subs where card_id = ?1', [cardId])
-  await Promise.all(subs.map(async (s) => {
+    'select endpoint, p256dh, auth from push_subs where card_id = ?1 limit 5', [cardId])
+  await Promise.allSettled(subs.map(async (s) => {
     const r = await generateRequestDetails(
       { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload),
       { TTL: 3600, urgency: 'high', vapidDetails: { subject: appUrl(), ...vapidKeys() } })
@@ -29,4 +29,10 @@ export async function pushWeb(cardId: string, payload: { title: string; body: st
     if (res.status === 404 || res.status === 410) await q('delete from push_subs where endpoint = ?1', [s.endpoint])
     else if (!res.ok) console.error('web push failed', res.status)
   }))
+}
+
+/** مفاتيح اشتراك المتصفح: مفتاح عام 65 بايت وسر 16 بايت */
+export function validKeys(p256dh: string, auth: string) {
+  const len = (v: string) => { try { return Buffer.from(v, 'base64url').length } catch { return 0 } }
+  return /^[\w-]+=*$/.test(p256dh) && /^[\w-]+=*$/.test(auth) && len(p256dh) === 65 && len(auth) === 16
 }

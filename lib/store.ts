@@ -25,6 +25,8 @@ export type Card = {
 }
 
 const DAY = 86_400_000
+/** طلب قبيل بداية يوم العمل لا ينتهي فور تبدّل اليوم، بل بعد هذه المهلة */
+const GRACE = 4 * 3_600_000
 /** الأختام تنتهي إذا مرّت مدة المحل منذ أول ختم */
 export const liveStamps = (c: { stamps: number; stamps_since: number | null }, days: number | null, now = Date.now()) =>
   days && c.stamps_since && c.stamps_since < now - days * DAY ? 0 : c.stamps
@@ -54,14 +56,9 @@ export function businessDay(shop: { timezone: string; day_start_hour: number }, 
   return new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour - shop.day_start_hour)).toISOString().slice(0, 10)
 }
 
-/** جدول التقييم أُضيف لاحقًا: قبل تطبيق ملف الترحيل يُعامل كأنه فارغ */
-async function optional<T>(rows: Promise<T[]>): Promise<T[]> {
-  try { return await rows } catch (e) { if (/no such table/i.test(String(e))) return []; throw e }
-}
-
 export async function getRating(orderId: string) {
-  return (await optional(q<{ stars: number; note: string | null }>(
-    'select stars, note from ratings where order_id = ?1', [orderId])))[0] ?? null
+  return (await q<{ stars: number; note: string | null }>(
+    'select stars, note from ratings where order_id = ?1', [orderId]))[0] ?? null
 }
 
 /** تقييم واحد لكل طلب، وبعد الاستلام فقط */
@@ -130,8 +127,8 @@ export async function listBoard(shop: Shop) {
   const now = Date.now()
   const [, rows] = await batch([
     [`update orders set status = 'expired'
-      where shop_id = ?1 and status in ('preparing', 'ready') and business_day < ?2`,
-    [shop.id, businessDay(shop, now)]],
+      where shop_id = ?1 and status in ('preparing', 'ready') and business_day < ?2 and created_at < ?3`,
+    [shop.id, businessDay(shop, now), now - GRACE]],
     [`select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.status, o.remind_count,
         (?2 - o.created_at) / 1000 as waited, (?2 - o.ready_at) / 1000 as ready_for,
         (?2 - o.picked_at) / 1000 as picked_for,
@@ -139,21 +136,14 @@ export async function listBoard(shop: Shop) {
         case when m.loyalty = 0 or s.loyalty_off = 1 then null
           when m.loyalty_days is not null and c.stamps_since < ?2 - m.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
         (coalesce(c.google_saved, 0)
-          or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
+          or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts,
+        (select r.stars from ratings r where r.order_id = o.id) as stars
       from orders o join shops s on s.id = o.shop_id join ${BRAND} left join cards c on c.id = o.card_id
       where o.shop_id = ?1 and (o.status in ('preparing', 'ready')
         or (o.status = 'picked_up' and o.business_day = ?3))
       order by o.status = 'picked_up', o.business_day, o.number`, [shop.id, now, businessDay(shop, now)]],
   ])
-  const orders = rows as BoardOrder[]
-  const done = orders.filter((o) => o.status === 'picked_up').map((o) => o.id)
-  if (done.length) {
-    const stars = new Map((await optional(q<{ order_id: string; stars: number }>(
-      `select order_id, stars from ratings where order_id in (${done.map((_, n) => `?${n + 1}`).join(',')})`, done)))
-      .map((r) => [r.order_id, r.stars]))
-    for (const o of orders) o.stars = stars.get(o.id) ?? null
-  }
-  return orders
+  return rows as BoardOrder[]
 }
 
 /** داخل تحديث cards: هل انتهت مدة الأختام؟ (?2 المحل، ?3 الوقت الآن) */
@@ -203,15 +193,15 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
-    `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day,
+    `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day, o.created_at,
        m.name as shop_name, m.stamp_goal, m.loyalty * (1 - s.loyalty_off) as loyalty, m.reward, m.loyalty_days, m.logo is not null as has_logo, m.id as org_id,
        s.timezone, s.day_start_hour,
        coalesce(m.ready_text, (select ready_text from categories where id = m.category_id)) as ready_text
      from orders o join shops s on s.id = o.shop_id join ${BRAND} where ${where}`, [value])
   if (!row) return null
-  const { business_day, timezone, day_start_hour, ...order } = row
+  const { business_day, timezone, day_start_hour, created_at, ...order } = row
   const open = order.status === 'preparing' || order.status === 'ready'
-  if (open && business_day < businessDay({ timezone, day_start_hour })) order.status = 'expired'
+  if (open && business_day < businessDay({ timezone, day_start_hour }) && created_at < Date.now() - GRACE) order.status = 'expired'
   return order as CustomerOrder
 }
 export const getOrder = (token: string) => customerOrder('o.token = ?1', token)
@@ -224,13 +214,15 @@ const CARD = 'id, shop_id, token, stamps, google_saved, stamps_since'
 /** أول جوال يمسح الرمز يأخذ الطلب. من يمسحه بعده يرى الحالة فقط. البطاقة للمنشأة، فتصلح في كل فروعها */
 export async function claim(order: CustomerOrder, deviceId: string) {
   const [, , rows] = await batch([
-    [`insert into cards (id, shop_id, device_id, token) values (?1, ?2, ?3, ?4)
-      on conflict (shop_id, device_id) do nothing`, [crypto.randomUUID(), order.org_id, deviceId, newToken()]],
+    // لا تُنشأ بطاقة لطلب أخذه جوال آخر، حتى لا يترك طلبان متزامنان بطاقة يتيمة
+    [`insert into cards (id, shop_id, device_id, token) select ?1, ?2, ?3, ?4
+      where exists (select 1 from orders where id = ?5 and card_id is null)
+      on conflict (shop_id, device_id) do nothing`, [crypto.randomUUID(), order.org_id, deviceId, newToken(), order.id]],
     [`update orders set card_id = (select id from cards where shop_id = ?2 and device_id = ?3)
       where id = ?1 and card_id is null and status in ('preparing', 'ready')`, [order.id, order.org_id, deviceId]],
     [`select ${CARD} from cards where shop_id = ?1 and device_id = ?2`, [order.org_id, deviceId]],
   ])
-  return rows[0] as Card
+  return (rows[0] ?? null) as Card | null
 }
 
 export async function cardForDevice(shopId: string, deviceId: string) {

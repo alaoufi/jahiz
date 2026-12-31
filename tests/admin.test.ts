@@ -19,14 +19,16 @@ test('الأعضاء: إضافة، وتكرار الاسم، ولا يُحذف �
   expect(await a.adminCount()).toBe(2)
   const [boss, op] = [...(await a.listAdmins())].sort((x, y) => x.username.localeCompare(y.username))
   expect(await a.removeAdmin(boss.id)).toBe(false) // آخر مشرف
+  expect(await a.saveAdmin({ id: boss.id, username: '', name: 'المدير', role: 'operator' })).toBe(false) // ولا يُنزَّل دوره
   expect(await a.removeAdmin(op.id)).toBe(true)
   expect(a.cleanUsername(' Boss.1 ')).toBe('boss.1')
   expect(a.cleanUsername('ab')).toBeNull()
 })
 
 test('جلسة الإدارة: توقيع مستقل وتنتهي', () => {
-  const s = auth.makeAdminSession('abc', 0)
-  expect(auth.readAdminSession(s, 1000)).toBe('abc')
+  const s = auth.makeAdminSession('abc', 'st', 0)
+  expect(auth.readAdminSession(s, 1000)).toEqual({ id: 'abc', stamp: 'st' })
   expect(auth.readAdminSession(s, (auth.ADMIN_SECONDS + 1) * 1000)).toBeNull()
-  expect(auth.readAdminSession(auth.makeSession('abc', 0), 1000)).toBeNull() // جلسة محل لا تصلح للإدارة
+  expect(auth.readAdminSession(auth.makeSession('abc', 'st', 0), 1000)).toBeNull() // جلسة محل لا تصلح للإدارة
+  expect(auth.pwStamp('hash-1')).not.toBe(auth.pwStamp('hash-2')) // تغيير كلمة المرور ينهي الجلسات
 })

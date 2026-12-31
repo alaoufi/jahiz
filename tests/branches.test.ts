@@ -15,7 +15,7 @@ test('الفروع: هوية المنشأة وولاؤها، وبطاقة واح
     const o = await s.createOrder(shop, Date.now())
     const order = (await s.getOrder(o.token))!
     expect(order.shop_name).toBe('بخاري الذهبي')
-    const card = await s.claim(order, 'phone-1')
+    const card = (await s.claim(order, 'phone-1'))!
     await s.act(shopId, order.id, 'ready')
     await s.act(shopId, order.id, 'pickup')
     return card
@@ -48,8 +48,28 @@ test('الولاء لفروع مختارة: الفرع المستثنى لا ي�
   const o = await s.createOrder(shop, Date.now())
   const order = (await s.getOrder(o.token))!
   expect(order.loyalty).toBe(0)
-  const card = await s.claim(order, 'phone-9')
+  const card = (await s.claim(order, 'phone-9'))!
   await s.act('o2b', order.id, 'ready'); await s.act('o2b', order.id, 'pickup')
   expect((await s.getCard(card.id))!.stamps).toBe(0)
   expect((await s.listBoard(shop))[0].stamps).toBeNull()
+})
+
+test('طلبان متزامنان لأخذ الطلب: لا بطاقة يتيمة للجوال الثاني', async () => {
+  await q(`insert into shops (id, slug, name, password_hash) values ('rc', 'rc', 'سباق', 'x')`)
+  const o = await s.createOrder((await s.getShop('rc'))!, Date.now())
+  const order = (await s.getOrder(o.token))!
+  const [a, b] = await Promise.all([s.claim(order, 'dev-a'), s.claim(order, 'dev-b')])
+  const owner = (await s.getOrder(o.token))!.card_id
+  expect([a?.id, b?.id].filter((id) => id === owner).length).toBe(1)
+  expect((await q(`select count(*) as n from cards where shop_id = 'rc'`))[0].n).toBe(1)
+})
+
+test('شاشة المحل تعمل مع أكثر من 100 طلب مُسلَّم في اليوم', async () => {
+  await q(`insert into shops (id, slug, name, password_hash) values ('big', 'big', 'زحمة', 'x')`)
+  const shop = (await s.getShop('big'))!
+  for (let i = 0; i < 120; i++) {
+    const o = await s.createOrder(shop, Date.now())
+    await q(`update orders set status = 'picked_up', picked_at = ?2 where token = ?1`, [o.token, Date.now()])
+  }
+  expect((await s.listBoard(shop)).length).toBe(120)
 })

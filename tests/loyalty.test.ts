@@ -6,7 +6,7 @@ const s = await import('../lib/store')
 async function pickedUp(shop: Awaited<ReturnType<typeof s.getShop>>, device: string) {
   const o = await s.createOrder(shop!, Date.now())
   const order = (await s.getOrder(o.token))!
-  const card = await s.claim(order, device)
+  const card = (await s.claim(order, device))!
   await s.act(shop!.id, order.id, 'ready')
   await s.act(shop!.id, order.id, 'pickup')
   return { card, order }
@@ -77,7 +77,7 @@ test('عبارة الجاهزية حسب النشاط', async () => {
   await s.setProfile('br', { name: 'صالون', category: cat.id })
   const o = await s.createOrder((await s.getShop('br'))!, Date.now(), 'B3')
   const order = (await s.getOrder(o.token))!
-  const card = await s.claim(order, 'd3')
+  const card = (await s.claim(order, 'd3'))!
   await s.act('br', order.id, 'ready')
   expect(statusText((await s.getOrder(o.token))!)).toBe('تفضل، جاء دورك (رقم B3)')
   expect((await googleObject(card.id)).header.defaultValue.value).toBe('تفضل، جاء دورك ✅')

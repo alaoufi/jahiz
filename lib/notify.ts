@@ -12,7 +12,7 @@ export async function syncCustomer(orderId: string, alert: boolean) {
   const title = statusText(order)
   const body = `تفضل بالاستلام من ${order.shop_name}`
   const results = await Promise.allSettled([
-    alert ? pushWeb(order.card_id, { title, body, url: `${appUrl()}/o/${token}`, tag: orderId }) : null,
+    alert ? pushWeb(order.card_id, { title, body, url: `${appUrl()}/o/${token}`, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : null,
     import('./apple-wallet').then(({ appleEnabled, syncApple }) => (appleEnabled() ? syncApple(order.card_id!) : null)),
     googleEnabled()
       ? import('./google-wallet').then(({ syncGoogle }) =>

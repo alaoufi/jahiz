@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { adminCount, cleanUsername, saveAdmin } from '@/lib/admin'
-import { ADMIN_COOKIE, ADMIN_SECONDS, checkPassword, makeAdminSession, safeEqual } from '@/lib/auth'
+import { ADMIN_COOKIE, ADMIN_SECONDS, checkPassword, dummyHash, makeAdminSession, pwStamp, safeEqual } from '@/lib/auth'
 import { q } from '@/lib/db'
 import { adminKey } from '@/lib/keys'
 import { body, cookieOptions, fail, str } from '@/lib/http'
@@ -23,10 +23,10 @@ export async function POST(req: Request) {
        locked_until = case when failed_logins >= 9 then ?2 + 300000 else 0 end,
        failed_logins = case when failed_logins >= 9 then 0 else failed_logins + 1 end
      where username = ?1 and locked_until < ?2 returning id, password_hash`, [username, Date.now()])
-  if (!admin || !(await checkPassword(password, admin.password_hash))) {
+  if (!(await checkPassword(password, admin?.password_hash ?? await dummyHash())) || !admin) {
     return fail(401, 'اسم المستخدم أو كلمة المرور غير صحيحة. بعد 10 محاولات يتوقف الدخول 5 دقائق.')
   }
   await q('update admins set failed_logins = 0, locked_until = 0 where id = ?1', [admin.id])
-  ;(await cookies()).set(ADMIN_COOKIE, makeAdminSession(admin.id), cookieOptions(ADMIN_SECONDS))
+  ;(await cookies()).set(ADMIN_COOKIE, makeAdminSession(admin.id, pwStamp(admin.password_hash)), cookieOptions(ADMIN_SECONDS))
   return Response.json({ ok: true })
 }

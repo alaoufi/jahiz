@@ -11,6 +11,8 @@ export async function GET(req: Request) {
     `select c.device_id, o.token from cards c join orders o on o.card_id = c.id
      where c.id = ?1 order by o.created_at desc limit 1`, [id]) : []
   if (!row) return fail(404, 'لا يوجد طلب لهذه البطاقة.')
-  ;(await cookies()).set(DEVICE_COOKIE, row.device_id, cookieOptions(60 * 60 * 24 * 400))
+  // لا نستبدل هوية جوال موجودة: الرابط لنقل البطاقة إلى أيقونة الشاشة الرئيسية الجديدة فقط
+  const jar = await cookies()
+  if (!jar.get(DEVICE_COOKIE)) jar.set(DEVICE_COOKIE, row.device_id, cookieOptions(60 * 60 * 24 * 400))
   redirect(`/o/${row.token}`)
 }

@@ -29,7 +29,7 @@ test('بطاقة أبل: الملفات، والبصمات، والتوقيع، 
   await q(`insert into shops (id, slug, name, password_hash, stamp_goal) values ('ap', 'ap', 'بخاري', 'x', 5)`)
   const shop = (await s.getShop('ap'))!
   const o = await s.createOrder(shop, Date.now(), 'INV-9')
-  const card = await s.claim((await s.getOrder(o.token))!, 'device-1')
+  const card = (await s.claim((await s.getOrder(o.token))!, 'device-1'))!
   expect(apple.appleEnabled()).toBe(true)
 
   const files = unzipSync(await apple.buildPass(card.id))

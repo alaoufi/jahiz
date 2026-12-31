@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 import type { BoardOrder } from '@/lib/store'
 import { ApiError, api } from '../client'
 
-const UNDO_MS = 4000
+const UNDO_MS = 2500 // مهلة التراجع قبل إرسال التنبيه: قصيرة حتى لا يتأخر على العميل
 const minutes = (s: number) => {
   const m = Math.max(0, Math.floor(s / 60))
   return m < 1 ? 'الآن' : m < 60 ? `منذ ${m} د` : `منذ ${Math.floor(m / 60)} س ${m % 60} د`
@@ -41,7 +41,7 @@ export default function Board({ shop, initial }: Props) {
 
   useEffect(() => {
     const refresh = () => { if (!document.hidden) void run(async () => {}) }
-    const poll = setInterval(refresh, 4000)
+    const poll = setInterval(refresh, 6000)
     // إذا أُغلقت الشاشة أثناء مهلة التراجع، نرسل التنبيه فورًا بدل أن يضيع
     const flush = () => {
       for (const [id, t] of timers.current) { clearTimeout(t); void act(id, { action: 'ready' }, true).catch(() => {}) }
@@ -87,7 +87,7 @@ export default function Board({ shop, initial }: Props) {
   return (
     <main className="board">
       <header className="top">
-        {shop.profile.logo && <img className="logo" src={`/api/logo/${shop.profile.id}?v=${shop.profile.logo}`} alt="" />}
+        {!!shop.profile.logo && <img className="logo" src={`/api/logo/${shop.profile.id}?v=${shop.profile.logo}`} alt="" />}
         <h1>{shop.profile.name}{shop.branch && <small> · {shop.branch}</small>}</h1>
         <a href="/shop/settings">إدارة المحل</a>
         <button onClick={async () => { await api('/api/logout', {}).catch(() => {}); location.href = '/login' }}>خروج</button>
@@ -96,7 +96,7 @@ export default function Board({ shop, initial }: Props) {
       <Locate located={shop.located} />
       <div className="lanes">
         <section>
-          <h2>تنتظر التسليم <span>{preparing.length}</span></h2>
+          <h2>قيد التحضير <span>{preparing.length}</span></h2>
           {!preparing.length && <p className="none">لا توجد طلبات. اضغط «طلب جديد» ليظهر الرقم والرمز.</p>}
           <div className="grid">
             {preparing.map((o) => {
@@ -115,15 +115,15 @@ export default function Board({ shop, initial }: Props) {
           </div>
         </section>
         <section>
-          <h2>تنتظر الاستلام <span>{ready.length}</span></h2>
+          <h2>جاهزة تنتظر العميل <span>{ready.length}</span></h2>
           {!ready.length && <p className="none">اضغط رقم الطلب عند جاهزيته لينتقل هنا ويصل التنبيه للعميل.</p>}
           <div className="grid">
             {ready.map((o) => (
               <article key={o.id} className="ticket ready">
                 <button className="main" onClick={() => run(() => act(o.id, { action: 'pickup' }))}
-                  aria-label={`تم استلام الطلب ${o.label}`}>
+                  aria-label={`تم تسليم الطلب ${o.label}`}>
                   <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
-                  <span className="wait">جاهز {minutes(o.ready_for ?? 0)}، اضغط عند الاستلام</span>
+                  <span className="wait">جاهز {minutes(o.ready_for ?? 0)}، اضغط عند التسليم</span>
                 </button>
                 <Foot o={o} goal={goal} onOpen={() => setSheet(o.id)} />
               </article>
@@ -132,13 +132,13 @@ export default function Board({ shop, initial }: Props) {
         </section>
         <section>
           <h2>تم تسليمها اليوم <span>{done.length}</span></h2>
-          {!done.length && <p className="none">بعد ضغط الطلب الجاهز عند استلامه، يظهر هنا بعلامة «تم الاستلام».</p>}
+          {!done.length && <p className="none">اضغط الطلب الجاهز عند تسليمه، أو يؤكد العميل استلامه من جواله، فيظهر هنا.</p>}
           <div className="grid">
             {done.map((o) => (
-              <article key={o.id} className="ticket done" aria-label={`الطلب ${o.label} تم استلامه`}>
+              <article key={o.id} className="ticket done" aria-label={`الطلب ${o.label} تم تسليمه`}>
                 <div className="main">
                   <span className={`num${o.label.length > 4 ? " long" : ""}`}>{o.label}</span>
-                  <span className="wait">✓ تم الاستلام {minutes(o.picked_for ?? 0)}{o.stars ? ` · ${'★'.repeat(o.stars)}` : ''}</span>
+                  <span className="wait">✓ تم التسليم {minutes(o.picked_for ?? 0)}{o.stars ? ` · ${'★'.repeat(o.stars)}` : ''}</span>
                 </div>
               </article>
             ))}
@@ -187,7 +187,7 @@ function Sheet({ o, goal, onClose, act }: {
   }, [act])
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-label={`الطلب ${o.label}`}>
+    <dialog className="narrow" ref={ref} onClose={onClose} aria-label={`الطلب ${o.label}`}>
       <div className="sheet">
         <div className="num" style={{ "--n": Math.max(4, o.label.length) } as React.CSSProperties}>{o.label}</div>
         {scan ? <Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /> : o.linked ? (
@@ -243,7 +243,7 @@ function Locate({ located }: { located: boolean }) {
     <div className="locate">
       <span>{note || 'حدّد موقع المحل الآن (وأنت داخله) ليظهر الترحيب للعملاء القريبين.'}</span>
       <span>
-        <button className="btn go" disabled={state === 'busy'} onClick={() => {
+        <button className="btn go sm" disabled={state === 'busy'} onClick={() => {
           if (!navigator.geolocation) return setNote('المتصفح لا يدعم تحديد الموقع.')
           setState('busy')
           navigator.geolocation.getCurrentPosition(async (p) => {
@@ -252,7 +252,7 @@ function Locate({ located }: { located: boolean }) {
           }, () => { setNote('اسمح للمتصفح بالوصول للموقع، أو حدده لاحقًا من «إدارة المحل».'); setState('ask') },
           { enableHighAccuracy: true, timeout: 15000 })
         }}>تحديد</button>
-        <button className="btn quiet" onClick={() => { sessionStorage.setItem('rinn-locate-later', '1'); setState('hidden') }}>لاحقًا</button>
+        <button className="btn quiet sm" onClick={() => { sessionStorage.setItem('rinn-locate-later', '1'); setState('hidden') }}>لاحقًا</button>
       </span>
     </div>
   )

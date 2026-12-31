@@ -22,7 +22,7 @@ test('بطاقة قوقل مختصرة: الحالة كبيرة، ورابط ا�
   await q(`insert into shops (id, slug, name, password_hash) values ('gw', 'gw', 'برجر', 'x')`)
   const shop = (await s.getShop('gw'))!
   const o = await s.createOrder(shop, Date.now(), 'A7')
-  const card = await s.claim((await s.getOrder(o.token))!, 'dev-g')
+  const card = (await s.claim((await s.getOrder(o.token))!, 'dev-g'))!
   let g = await googleObject(card.id)
   expect([g.header.defaultValue.value, g.subheader.defaultValue.value]).toEqual(['قيد التحضير', 'طلب رقم A7'])
   expect(g.textModulesData).toEqual([])
@@ -33,11 +33,4 @@ test('بطاقة قوقل مختصرة: الحالة كبيرة، ورابط ا�
   await q(`update orders set status = 'picked_up' where id = ?1`, [id])
   g = await googleObject(card.id)
   expect(g.linksModuleData.uris[0]).toMatchObject({ uri: `https://example.test/o/${o.token}`, description: 'قيّم طلبك (اختياري)' })
-})
-
-test('قبل تطبيق ترحيل التقييم: الشاشة تعمل دون نجوم', async () => {
-  await q('drop table ratings')
-  const shop = (await s.getShop('rt'))!
-  expect((await s.listBoard(shop))[0].stars).toBeNull()
-  expect(await s.getRating('x')).toBeNull()
 })

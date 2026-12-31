@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { ApiError, api } from '../../client'
+import { Icon } from '../../ui'
 
 /** يقرأ الإحداثيات من رابط خرائط قوقل (@24.7,46.6 أو q=24.7,46.6) أو من نص «24.7, 46.6» */
 export function parseCoords(text: string): [number, number] | null {
@@ -16,35 +17,47 @@ type Place = { lat: number | null; lng: number | null; welcome: string | null }
 type Loyalty = { on: boolean; goal: number; reward: string; days: number | null }
 /** logo: 0 بلا شعار، وإلا رقم يتغير مع كل تحديث */
 type Profile = { id: string; name: string; category: string | null; logo: number; ready: string | null }
+type Branch = { id: string; name: string; main: number; loyalty_off: number }
 export type SettingsProps = {
   shop: { place: Place; loyalty: Loyalty; profile: Profile }
   categories: { id: string; name: string; ready_text: string | null }[]
+  branch: string | null; branches: Branch[]
 }
 
-/** إدارة المحل: بيانات المحل وعباراته، وبطاقة الولاء، والموقع */
-type Branch = { id: string; name: string; main: number; loyalty_off: number }
-export default function ShopSettings({ shop: initial, categories, branch, branches }: SettingsProps & { branch: string | null; branches: Branch[] }) {
+/** إدارة المحل: هوية المحل، ثم بطاقة الولاء، ثم الموقع. الفرع يرى الموقع فقط */
+export default function ShopSettings({ shop: initial, categories, branch, branches }: SettingsProps) {
   const [shop, setShop] = useState(initial)
+  const logo = shop.profile.logo ? `/api/logo/${shop.profile.id}?v=${shop.profile.logo}` : '/icon-192.png'
   return (
-    <main className="admin">
-      <header className="top">
-        <h1>{branch ? `إدارة ${branch}` : 'إدارة المحل'}</h1>
-        <a href="/shop">← شاشة الطلبات</a>
-      </header>
-      <div className="cards">
-        {branch ? (
-          <section className="set">
-            <h2>{shop.profile.name}</h2>
-            <p>هذا فرع. الشعار والاسم والنشاط وعبارة الجاهزية وبطاقة الولاء تُدار من حساب المنشأة الرئيسية، والأختام تُحسب في كل الفروع.</p>
-          </section>
-        ) : <>
-          <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />
-          <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />
-        </>}
+    <div className="dash">
+      <aside className="side">
+        <div className="brand-row"><img src={logo} alt="" /><b>{shop.profile.name}</b><small>{branch ?? 'إدارة المحل'}</small></div>
+        <nav aria-label="أقسام إدارة المحل">
+          <a href="/shop"><Icon name="list" />شاشة الطلبات</a>
+          {!branch && <a href="#profile"><Icon name="store" />هوية المحل</a>}
+          {!branch && <a href="#loyalty"><Icon name="gift" />بطاقة الولاء</a>}
+          <a href="#place"><Icon name="pin" />الموقع</a>
+        </nav>
+        <div className="me">
+          <span><small>رِنّ RINN</small></span>
+          <button onClick={async () => { await api('/api/logout', {}).catch(() => {}); location.href = '/login' }}>خروج</button>
+        </div>
+      </aside>
+      <main className="pane">
+        <header className="pane-head"><div>
+          <h1>{branch ? `إدارة ${branch}` : 'إدارة المحل'}</h1>
+          <p>{branch ? 'هذا فرع: الشعار والاسم والنشاط والعبارة والولاء تُدار من حساب المنشأة الرئيسية.' : 'ما يراه عميلك: الشعار والاسم والعبارات، وبطاقة الولاء، وموقع المحل.'}</p>
+        </div></header>
+        {!branch && <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />}
+        {!branch && <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />}
         <PlaceForm name={shop.profile.name} place={shop.place} onSaved={(place) => setShop({ ...shop, place })} />
-      </div>
-    </main>
+      </main>
+    </div>
   )
+}
+
+function Section({ id, title, lead, children }: { id: string; title: string; lead: string; children: React.ReactNode }) {
+  return <section className="section" id={id}><header><h2>{title}</h2><p>{lead}</p></header><div className="body">{children}</div></section>
 }
 
 /** يصغّر الصورة إلى مربع 192 بكسل PNG قبل الرفع */
@@ -75,38 +88,43 @@ function ProfileForm({ profile, categories, onSaved }: {
   const [name, setName] = useState(profile.name)
   const [category, setCategory] = useState(profile.category ?? '')
   const [ready, setReady] = useState(profile.ready ?? '')
-  const catReady = categories.find((c) => c.id === category)?.ready_text ?? 'طلبك جاهز'
   const [logo, setLogo] = useState<string | null | undefined>(undefined) // undefined: بلا تغيير
   const { note, setNote, busy, save } = useSave()
+  const catReady = categories.find((c) => c.id === category)?.ready_text ?? 'طلبك جاهز'
   const preview = logo ?? (logo === undefined && profile.logo ? `/api/logo/${profile.id}?v=${profile.logo}` : null)
   return (
-    <section className="set">
-      <h2>المحل</h2>
+    <Section id="profile" title="هوية المحل" lead="تظهر لعميلك في صفحة الطلب وبطاقة المحفظة.">
       <div className="logo-pick">
-        {preview ? <img src={preview} alt="شعار المحل" /> : <span aria-hidden>🏪</span>}
-        <label className="btn quiet">{preview ? 'تغيير الشعار' : 'إضافة شعار'}
+        {preview ? <img src={preview} alt="شعار المحل" /> : <span className="ph"><Icon name="store" /></span>}
+        <label className="btn quiet sm">{preview ? 'تغيير الشعار' : 'إضافة شعار'}
           <input type="file" accept="image/*" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             if (f) try { setLogo(await squareLogo(f)) } catch { setNote('تعذّر قراءة الصورة.') }
           }} /></label>
-        {preview && <button className="btn quiet" onClick={() => setLogo(null)}>حذف</button>}
+        {preview && <button className="btn stop sm" onClick={() => setLogo(null)}>حذف الشعار</button>}
       </div>
-      <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-label="اسم المحل" placeholder="اسم المحل" />
-      <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="نشاط المحل">
-        <option value="">{categories.length ? 'اختر النشاط' : 'لا توجد أنشطة بعد'}</option>
-        {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-      <label>عبارة الجاهزية<small>تظهر للعميل عند الجاهزية، مثل «تفضل، جاء دورك»</small>
-        <input value={ready} maxLength={40} placeholder={catReady} onChange={(e) => setReady(e.target.value)} /></label>
-      {note && <p role="status"><b>{note}</b></p>}
-      <button className="btn go" disabled={busy || !name.trim()} onClick={async () => {
-        const data = logo === undefined ? { name, category, ready } : { name, category, ready, logo }
-        if (await save('/api/shop/profile', data, 'تم الحفظ.')) {
-          onSaved({ ...profile, name: name.trim(), category: category || null, ready: ready.trim() || null, logo: logo === undefined ? profile.logo : logo ? Date.now() : 0 })
-          setLogo(undefined)
-        }
-      }}>حفظ</button>
-    </section>
+      <div className="fields">
+        <label className="field">اسم المحل<input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} required /></label>
+        <label className="field">النشاط
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">{categories.length ? 'اختر النشاط' : 'لا توجد أنشطة بعد'}</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+        <label className="field full">عبارة الجاهزية<small>تظهر للعميل عند جاهزية طلبه. فارغة تعني «{catReady}»</small>
+          <input value={ready} maxLength={40} placeholder={catReady} onChange={(e) => setReady(e.target.value)} /></label>
+      </div>
+      <div className="actions">
+        <button className="btn go" disabled={busy || !name.trim()} onClick={async () => {
+          const data = logo === undefined ? { name, category, ready } : { name, category, ready, logo }
+          if (await save('/api/shop/profile', data, 'تم حفظ هوية المحل.')) {
+            onSaved({ ...profile, name: name.trim(), category: category || null, ready: ready.trim() || null,
+              logo: logo === undefined ? profile.logo : logo ? Date.now() : 0 })
+            setLogo(undefined)
+          }
+        }}>حفظ الهوية</button>
+        {note && <p className="ok" role="status">{note}</p>}
+      </div>
+    </Section>
   )
 }
 
@@ -118,38 +136,43 @@ function LoyaltyForm({ loyalty, branches, onSaved }: { loyalty: Loyalty; branche
   const [days, setDays] = useState(loyalty.days ? String(loyalty.days) : '')
   const { note, busy, save } = useSave()
   return (
-    <section className="set">
-      <h2>بطاقة الولاء</h2>
-      <label className="switch"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> تفعيل الأختام</label>
+    <Section id="loyalty" title="بطاقة الولاء" lead="ختم مع كل طلب يستلمه العميل، ومكافأة عند اكتمال العدد.">
+      <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />تفعيل الأختام</label>
       {on && <>
-        <label>عدد الطلبات<input type="number" inputMode="numeric" min={1} max={20} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
-        <label>المكافأة<input value={reward} maxLength={60} placeholder={`الطلب ${Number(goal) + 1 || ''} مجاني`} onChange={(e) => setReward(e.target.value)} /></label>
-        <label>خلال (أيام)<input type="number" inputMode="numeric" min={1} max={365} value={days} placeholder="بلا حد" onChange={(e) => setDays(e.target.value)} /></label>
+        <div className="fields">
+          <label className="field">عدد الطلبات للمكافأة
+            <input type="number" inputMode="numeric" min={1} max={20} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
+          <label className="field">المدة بالأيام<small>فارغة تعني بلا حد</small>
+            <input type="number" inputMode="numeric" min={1} max={365} value={days} placeholder="بلا حد" onChange={(e) => setDays(e.target.value)} /></label>
+          <label className="field full">المكافأة
+            <input value={reward} maxLength={60} placeholder={`الطلب ${Number(goal) + 1 || ''} مجاني`} onChange={(e) => setReward(e.target.value)} /></label>
+        </div>
         {branches.length > 1 && (
           <fieldset className="branches">
-            <legend>الفروع المشاركة<small> · الأختام مشتركة بينها</small></legend>
+            <legend>الفروع المشاركة</legend>
             {branches.map((b) => (
-              <label key={b.id} className="switch"><input type="checkbox" checked={!off.has(b.id)} onChange={(e) => {
+              <label key={b.id} className="check"><input type="checkbox" checked={!off.has(b.id)} onChange={(e) => {
                 const next = new Set(off); if (e.target.checked) next.delete(b.id); else next.add(b.id); setOff(next)
-              }} /> {b.main ? `${b.name} (الرئيسي)` : b.name}</label>
+              }} />{b.main ? `${b.name} (الرئيسي)` : b.name}</label>
             ))}
+            <small>الأختام مشتركة بين الفروع المشاركة. الفرع غير المشارك لا يضيف أختامًا ولا يصرف المكافأة.</small>
           </fieldset>
         )}
-        <p>مثال: بعد {goal || '…'} طلبات يحصل العميل على «{reward || 'طلب مجاني'}»{days ? ` خلال ${days} يومًا` : ''}.</p>
+        <p className="note">ما يراه العميل: بعد {goal || '…'} طلبات يحصل على «{reward || 'طلب مجاني'}»{days ? `، خلال ${days} يومًا` : ''}.</p>
       </>}
-      {note && <p role="status"><b>{note}</b></p>}
-      <button className="btn go" disabled={busy} onClick={async () => {
-        const r = await save<{ loyalty: { on: boolean; goal?: number; reward?: string; days?: number | null } }>(
-          '/api/shop/loyalty', { on, goal: Number(goal), reward, days, off: [...off] }, on ? 'تم تفعيل بطاقة الولاء.' : 'تم إيقاف بطاقة الولاء.')
-        if (r) onSaved(r.loyalty.on ? { on: true, goal: r.loyalty.goal!, reward: r.loyalty.reward!, days: r.loyalty.days ?? null } : { ...loyalty, on: false })
-      }}>حفظ</button>
-    </section>
+      <div className="actions">
+        <button className="btn go" disabled={busy} onClick={async () => {
+          const r = await save<{ loyalty: { on: boolean; goal?: number; reward?: string; days?: number | null } }>(
+            '/api/shop/loyalty', { on, goal: Number(goal), reward, days, off: [...off] }, on ? 'تم حفظ بطاقة الولاء.' : 'تم إيقاف بطاقة الولاء.')
+          if (r) onSaved(r.loyalty.on ? { on: true, goal: r.loyalty.goal!, reward: r.loyalty.reward!, days: r.loyalty.days ?? null } : { ...loyalty, on: false })
+        }}>حفظ الولاء</button>
+        {note && <p className="ok" role="status">{note}</p>}
+      </div>
+    </Section>
   )
 }
 
-function PlaceForm({ name, place, onSaved }: {
-  name: string; place: Place; onSaved: (p: Place) => void
-}) {
+function PlaceForm({ name, place, onSaved }: { name: string; place: Place; onSaved: (p: Place) => void }) {
   const [coords, setCoords] = useState<[number, number] | null>(place.lat == null ? null : [place.lat, place.lng!])
   const [link, setLink] = useState('')
   const [welcome, setWelcome] = useState(place.welcome ?? '')
@@ -158,37 +181,39 @@ function PlaceForm({ name, place, onSaved }: {
     const r = await post<{ place: Place }>('/api/shop/place', data, done)
     if (r) onSaved(r.place)
   }
-
   const here = () => {
     if (!navigator.geolocation) return setNote('المتصفح لا يدعم تحديد الموقع.')
     setNote('جارٍ تحديد الموقع…')
     navigator.geolocation.getCurrentPosition(
-      (p) => { setCoords([p.coords.latitude, p.coords.longitude]); setNote(`تم تحديد الموقع (دقة ${Math.round(p.coords.accuracy)} م).`) },
+      (p) => { setCoords([p.coords.latitude, p.coords.longitude]); setNote(`تم تحديد الموقع (دقة ${Math.round(p.coords.accuracy)} م). اضغط «حفظ الموقع».`) },
       () => setNote('لم نتمكن من تحديد الموقع. اسمح للمتصفح بالوصول للموقع، أو الصق رابطًا من خرائط قوقل.'),
       { enableHighAccuracy: true, timeout: 15000 })
   }
-
   return (
-    <section className="set">
-      <h2>موقع المحل</h2>
-      <p>إذا اقترب صاحب البطاقة من المحل، تظهر بطاقته ورسالة الترحيب على شاشة قفل الآيفون.</p>
-      <button className="btn" onClick={here}>📍 موقعي الحالي (وأنا داخل المحل)</button>
-      <input value={link} dir="ltr" placeholder="أو الصق رابط خرائط قوقل" aria-label="رابط الموقع من خرائط قوقل"
-        onChange={(e) => {
-          setLink(e.target.value)
-          const c = parseCoords(e.target.value)
-          if (c) { setCoords(c); setNote('تم أخذ الموقع من الرابط.') } else if (e.target.value) setNote('الرابط لا يحتوي إحداثيات. افتح المكان في الخرائط وانسخ الرابط من شريط العنوان.')
-        }} />
-      {coords && <p dir="ltr"><a href={`https://maps.google.com/?q=${coords[0]},${coords[1]}`} target="_blank" rel="noreferrer">
-        {coords[0].toFixed(5)}, {coords[1].toFixed(5)}</a></p>}
-      <input value={welcome} maxLength={80} onChange={(e) => setWelcome(e.target.value)}
-        placeholder={`أهلًا بك في ${name} 👋`} aria-label="رسالة الترحيب" />
-      {note && <p role="status"><b>{note}</b></p>}
-      <button className="btn go" disabled={busy || !coords}
-        onClick={() => save({ lat: coords![0], lng: coords![1], welcome }, 'تم الحفظ. تصل البطاقات عند تحديثها التالي.')}>حفظ</button>
-      {place.lat != null && (
-        <button className="btn stop" disabled={busy} onClick={() => { setCoords(null); void save({ lat: null, lng: null }, 'تم حذف الموقع.') }}>حذف الموقع</button>
-      )}
-    </section>
+    <Section id="place" title="الموقع" lead="إذا اقترب صاحب البطاقة من المحل، تظهر بطاقته ورسالة الترحيب على شاشة قفل الآيفون.">
+      <div className="fields">
+        <div className="field">من هذا الجهاز<small>وأنت داخل المحل</small>
+          <button type="button" className="btn quiet" onClick={here}><Icon name="pin" />موقعي الحالي</button></div>
+        <label className="field">أو رابط خرائط قوقل<small>افتح المكان وانسخ الرابط من شريط العنوان</small>
+          <input value={link} dir="ltr" placeholder="https://maps.google.com/…" onChange={(e) => {
+            setLink(e.target.value)
+            const c = parseCoords(e.target.value)
+            if (c) { setCoords(c); setNote('تم أخذ الموقع من الرابط. اضغط «حفظ الموقع».') } else if (e.target.value) setNote('الرابط لا يحتوي إحداثيات.')
+          }} /></label>
+        <p className="full coords">{coords
+          ? <a href={`https://maps.google.com/?q=${coords[0]},${coords[1]}`} target="_blank" rel="noreferrer">{coords[0].toFixed(5)}, {coords[1].toFixed(5)}</a>
+          : <span className="note" dir="rtl">لم يُحدَّد الموقع بعد.</span>}</p>
+        <label className="field full">رسالة الترحيب<small>فارغة تعني «أهلًا بك في {name} 👋»</small>
+          <input value={welcome} maxLength={80} onChange={(e) => setWelcome(e.target.value)} placeholder={`أهلًا بك في ${name} 👋`} /></label>
+      </div>
+      <div className="actions">
+        <button className="btn go" disabled={busy || !coords}
+          onClick={() => save({ lat: coords![0], lng: coords![1], welcome }, 'تم حفظ الموقع.')}>حفظ الموقع</button>
+        {place.lat != null && (
+          <button className="btn stop" disabled={busy} onClick={() => { setCoords(null); void save({ lat: null, lng: null }, 'تم حذف الموقع.') }}>حذف الموقع</button>
+        )}
+        {note && <p className="ok" role="status">{note}</p>}
+      </div>
+    </Section>
   )
 }

@@ -12,10 +12,13 @@ export async function POST(_: Request, { params }: { params: Promise<{ token: st
   if (!order) return fail(404, 'الطلب غير موجود.')
   if (!order.card_id && (order.status === 'preparing' || order.status === 'ready')) {
     const device = (await deviceId()) ?? newToken()
-    ;(await cookies()).set(DEVICE_COOKIE, device, cookieOptions(60 * 60 * 24 * 400))
-    await claim(order, device)
-    // البطاقة المحفوظة من زيارة سابقة تعرض الرقم الجديد
-    after(() => syncCustomer(order.id, false))
+    const card = await claim(order, device)
+    // الكوكي فقط لمن أخذ الطلب فعلًا: طلبان متزامنان لا يبدّلان هوية الجوال
+    if (card && (await getOrder(token))?.card_id === card.id) {
+      ;(await cookies()).set(DEVICE_COOKIE, device, cookieOptions(60 * 60 * 24 * 400))
+      // البطاقة المحفوظة من زيارة سابقة تعرض الرقم الجديد
+      after(() => syncCustomer(order.id, false))
+    }
   }
   return Response.json(await customerView((await getOrder(token))!))
 }
