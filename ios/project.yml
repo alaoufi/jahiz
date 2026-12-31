@@ -1,0 +1,80 @@
+# مشروع رِنّ للآيفون: تطبيق كامل ومعه App Clip يفتح بمسح الرمز.
+# يُولَّد مشروع Xcode من هذا الملف بأداة XcodeGen (لا يُحفظ ملف المشروع في المستودع).
+name: Rinn
+options:
+  bundleIdPrefix: me.alaoufi.rinn
+  deploymentTarget:
+    iOS: "16.4"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    # عنوان الموقع: يتغير هنا وفي associated-domains عند شراء النطاق
+    RINN_HOST: jahiz.jahiz-app.workers.dev
+targets:
+  Rinn:
+    type: application
+    platform: iOS
+    sources:
+      - Shared
+      - Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: رِنّ
+        CFBundleDevelopmentRegion: ar
+        RinnHost: $(RINN_HOST)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [remote-notification]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.associated-domains:
+          - appclips:jahiz.jahiz-app.workers.dev
+          - applinks:jahiz.jahiz-app.workers.dev
+    dependencies:
+      - target: RinnClip
+        embed: true
+  RinnClip:
+    type: application.on-demand-install-capable
+    platform: iOS
+    sources:
+      - Shared
+      - Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Clip
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APPCLIP
+    info:
+      path: Generated/Clip-Info.plist
+      properties:
+        CFBundleDisplayName: رِنّ
+        CFBundleDevelopmentRegion: ar
+        RinnHost: $(RINN_HOST)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [remote-notification]
+        ITSAppUsesNonExemptEncryption: false
+        NSAppClip:
+          # إشعارات لمدة 8 ساعات من كل فتح، دون نافذة طلب الإذن
+          NSAppClipRequestEphemeralUserNotification: true
+          NSAppClipRequestLocationConfirmation: false
+    entitlements:
+      path: Generated/Clip.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.parent-application-identifiers:
+          - $(AppIdentifierPrefix)me.alaoufi.rinn
+        com.apple.developer.associated-domains:
+          - appclips:jahiz.jahiz-app.workers.dev
