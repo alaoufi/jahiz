@@ -164,9 +164,9 @@ function Foot({ o, goal, onOpen }: { o: BoardOrder; goal: number; onOpen: () => 
   return (
     <div className="foot">
       <span className={o.linked ? 'on' : ''}>
-        {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'الصفحة فقط' : 'غير مربوط'}
+        {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'العميل يتابع' : 'لم يُمسح الرمز'}
       </span>
-      <button onClick={onOpen} aria-label={`خيارات الطلب ${o.label}`}>خيارات</button>
+      <button onClick={onOpen} aria-label={o.linked ? `خيارات الطلب ${o.label}` : `رمز الطلب ${o.label}`}>{o.linked ? 'خيارات' : 'الرمز'}</button>
     </div>
   )
 }
@@ -195,7 +195,7 @@ function Sheet({ o, goal, onClose, act }: {
           <p>{o.alerts ? 'مربوط بجوال العميل، والتنبيه مفعّل.' : 'مربوط بجوال العميل. التنبيه يظهر له ما دامت الصفحة مفتوحة، فناده بالرقم أيضًا.'}
             {o.stamps !== null && ` الأختام: ${o.stamps} من ${goal}.`}</p>
         ) : (
-          <><div className="qr" dangerouslySetInnerHTML={{ __html: svg }} /><p>اطلب من العميل مسح الرمز بكاميرا جواله.</p></>
+          <><p><b>لم يمسح العميل الرمز بعد.</b> اطلب منه مسحه بكاميرا جواله ليصله التنبيه.</p><div className="qr" dangerouslySetInnerHTML={{ __html: svg }} /></>
         )}
         {note && <p role="status"><b>{note}</b></p>}
         {!!o.linked && (o.stamps ?? 0) >= goal && (

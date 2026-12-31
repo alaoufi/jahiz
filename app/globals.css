@@ -176,7 +176,7 @@ dialog[open] { animation: rise .18s ease-out; }
 .sheet { display: grid; gap: 10px; text-align: center; padding: 18px; font-size: var(--f-s); }
 dialog.narrow { width: min(400px, calc(100vw - 24px)); }
 .sheet .num { max-width: 100%; overflow-wrap: anywhere; font-size: min(48px, calc(360px / var(--n, 4))); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.sheet .qr { width: min(260px, 100%); margin: 0 auto; }
+.sheet .qr { width: min(200px, 70%); margin: 0 auto; }
 .sheet .qr svg { display: block; width: 100%; height: auto; }
 .sheet video { width: 100%; border-radius: var(--r-m); background: var(--ink); aspect-ratio: 1; object-fit: cover; }
 
@@ -234,6 +234,8 @@ dialog.narrow { width: min(400px, calc(100vw - 24px)); }
 .ticket .num { font-size: 32px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .ticket .num.long { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
 .ticket .wait { font-size: var(--f-xs); color: var(--soft); line-height: 1.4; }
+.ticket .main { flex: 1 0 auto; }
+.ticket .foot { flex: none; }
 .ticket.late .main { background: var(--bell); }
 .ticket.ready .main { background: var(--go); }
 .ticket.late .wait, .ticket.ready .wait { color: var(--ink); }
