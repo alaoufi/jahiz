@@ -1,14 +1,14 @@
 /* رِنّ — نظام التصميم: حبر أخضر للهيكل، أخضر للجاهز، نحاسي (لون الجرس) للانتظار، وورق بارد للخلفية.
    العنصر المميز الوحيد هو «تذكرة الطلب» بحافتها المثقوبة؛ والباقي هادئ. */
 :root {
-  --ink: #12312c; --ink-2: #1c4a42; --paper: #f3f6f4; --card: #fff; --line: #d5dfda; --soft: #5a6f69;
+  --ink: #12312c; --ink-2: #1c4a42; --paper: #f4f7f5; --card: #fff; --line: #dfe7e3; --field: #f3f6f4; --soft: #5a6f69;
   --go: #1fd07a; --go-deep: #0b7a43; --bell: #f2b01e; --bell-soft: #fff3d1; --stop: #b3261e;
   --on-ink: #cde8dc;
   /* درجات هادئة للمربعات والشارات: نعناعي، عسلي، سماوي، بنفسجي، وردي، فيروزي */
   --t-mint: #e2f6eb; --t-amber: #fff0cc; --t-sky: #e2f0fb; --t-lilac: #ece8fb; --t-rose: #fde8e4; --t-teal: #dcf2f0;
   --i-mint: #0b7a43; --i-amber: #8a5a00; --i-sky: #1c5f93; --i-lilac: #5a45b0; --i-rose: #a8402f; --i-teal: #17706b;
   --r-s: 9px; --r-m: 12px; --r-l: 18px;
-  --shadow: 0 1px 2px rgb(18 49 44 / .06), 0 8px 24px -12px rgb(18 49 44 / .18);
+  --shadow: 0 0 0 1px rgb(18 49 44 / .06), 0 6px 18px -14px rgb(18 49 44 / .25);
   --f-xs: 11.5px; --f-s: 13px; --f-m: 14.5px; --f-l: 16px; --f-xl: 19px; --f-2xl: 25px;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -42,14 +42,18 @@ ul, ol { padding: 0; }
 .ok { color: var(--go-deep); font-weight: 600; font-size: var(--f-s); }
 
 /* الحقول: العنوان فوق الحقل، والتلميح تحته صغيرًا */
-.field { display: grid; gap: 5px; font-weight: 500; font-size: var(--f-s); align-content: start; }
+.field { display: grid; gap: 5px; font-weight: 500; font-size: var(--f-s); align-content: start; color: var(--ink); }
+.field > small { line-height: 1.5; }
 .field > small { margin-top: -2px; }
 .field input:not([type=checkbox]):not([type=file]), .field select, .field textarea {
-  width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px; font-weight: 350;
-  background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r-m); transition: border-color .15s, box-shadow .15s;
+  width: 100%; min-height: 42px; padding: 8px 12px; font-size: 16px; font-weight: 350; line-height: 1.5;
+  background: var(--field); border: 1.5px solid transparent; border-radius: var(--r-m); transition: border-color .15s, background .15s, box-shadow .15s;
+  appearance: none; -webkit-appearance: none;
 }
-.field input:hover, .field select:hover { border-color: #b9c8c1; }
-.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: 0; border-color: var(--ink); box-shadow: 0 0 0 3px rgb(18 49 44 / .12); }
+.field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6f69' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 16px; background-position: left 12px center; padding-inline-end: 34px; }
+.field input::placeholder, .field textarea::placeholder { color: #94a59f; }
+.field input:hover, .field select:hover, .field textarea:hover { border-color: var(--line); }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: 0; background: #fff; border-color: var(--go-deep); box-shadow: 0 0 0 3px rgb(31 208 122 / .18); }
 .field textarea { min-height: 84px; resize: vertical; }
 .fields { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fields > .full, .fields > p, .fields > fieldset { grid-column: 1 / -1; }
@@ -119,6 +123,16 @@ ul, ol { padding: 0; }
   .side .me { margin: 0; margin-inline-start: auto; border: 0; padding: 0; gap: 14px; }
   .pane { padding-top: 18px; }
 }
+
+.side .back { display: none; }
+@media (max-width: 860px) {
+  .side .back { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgb(255 255 255 / .1); color: #fff; flex: none; }
+  .side .back svg { width: 18px; height: 18px; }
+}
+/* الشاشات الضيقة (جوال بحجم عرض مكبّر): نصغّر الواجهة كلها لتبقى متناسقة كما في الشاشات العادية */
+@media (max-width: 345px) { html { zoom: .88; } }
+@media (max-width: 310px) { html { zoom: .8; } }
+@media (max-width: 285px) { html { zoom: .72; } }
 
 /* أرقام اللوحة الرئيسية */
 .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
@@ -213,6 +227,7 @@ dialog.narrow { width: min(400px, calc(100vw - 24px)); }
 .fold > summary .chip { width: 28px; height: 28px; border-radius: 9px; background: var(--tint, var(--t-mint)); color: var(--icon, var(--i-mint)); display: grid; place-items: center; flex: none; }
 .fold > summary .chip svg { width: 15px; height: 15px; }
 .fold > summary .count { font-size: var(--f-xs); font-weight: 600; background: var(--paper); color: var(--soft); border-radius: 999px; padding: 1px 9px; }
+.fold > summary .tt { display: grid; min-width: 0; line-height: 1.35; }
 .fold > summary small { font-weight: 350; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fold > .in { padding: 0 14px 14px; display: grid; gap: 12px; }
 .fold.lane { background: var(--tint); box-shadow: none; padding-bottom: 10px; }

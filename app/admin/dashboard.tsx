@@ -74,6 +74,7 @@ export default function Dashboard({ tab, me, rights, stats, shops, categories, m
   return (
     <div className="dash">
       <aside className="side">
+        {tab !== 'home' && <a className="back" href="/admin" aria-label="رجوع إلى الرئيسية"><Icon name="back" /></a>}
         <div className="brand-row"><img src="/icon-192.png" alt="" /><b>رِنّ</b><small>الإدارة العامة</small></div>
         <nav aria-label="أقسام الإدارة">
           {nav.filter((n) => n.show).map((n) => (

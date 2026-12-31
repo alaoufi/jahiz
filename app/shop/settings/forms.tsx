@@ -32,9 +32,10 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
   return (
     <div className="dash">
       <aside className="side">
+        <a className="back" href="/shop" aria-label="رجوع إلى شاشة الطلبات"><Icon name="back" /></a>
         <div className="brand-row"><img src={logo} alt="" /><b>{shop.profile.name}</b><small>{branch ?? 'إدارة المحل'}</small></div>
         <nav aria-label="أقسام إدارة المحل">
-          <a href="/shop"><Icon name="list" />شاشة الطلبات</a>
+          <a href="/shop"><Icon name="home" />الرئيسية</a>
           {!branch && <a href="#profile" onClick={() => openFold('profile')}><Icon name="store" />هوية المحل</a>}
           {!branch && <a href="#loyalty" onClick={() => openFold('loyalty')}><Icon name="gift" />بطاقة الولاء</a>}
           <a href="#place" onClick={() => openFold('place')}><Icon name="pin" />الموقع</a>
@@ -63,7 +64,7 @@ const openFold = (id: string) => { const d = document.getElementById(id) as HTML
 function Section({ id, title, lead, open, icon, tint, children }: { id: string; title: string; lead: string; open?: boolean; icon: string; tint: string; children: React.ReactNode }) {
   return (
     <details className={`fold tint-${tint}`} id={id} open={open} name="settings">
-      <summary><span className="chip"><Icon name={icon} /></span>{title}<small>{lead}</small></summary>
+      <summary><span className="chip"><Icon name={icon} /></span><span className="tt">{title}<small>{lead}</small></span></summary>
       <div className="in">{children}</div>
     </details>
   )
