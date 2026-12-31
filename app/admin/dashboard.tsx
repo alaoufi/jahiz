@@ -150,27 +150,32 @@ function Shops({ initial, categories, head }: { initial: ShopRow[]; categories: 
       <Head title={head.label} lead={`${mains.length} منشأة و${shops.length - mains.length} فرع. ${head.lead}`}>
         <button className="btn go" onClick={() => { setOrg(''); setEdit('new') }}><Icon name="plus" />منشأة أو فرع</button>
       </Head>
-      <section className="panel">
+      <section>
         {shops.length ? (
-          <table className="table">
-            <thead><tr><th>المحل</th><th>رمز الدخول</th><th>النشاط</th><th>آخر 24 ساعة</th><th>آخر طلب</th><th>الولاء</th><th /></tr></thead>
-            <tbody>
-              {shops.map((s) => (
-                <tr key={s.id} className={s.org_id ? 'branch' : ''}>
-                  <td><span className="who">
-                    {s.has_logo ? <img src={`/api/logo/${s.org_id ?? s.id}`} alt="" /> : <span className="ph"><Icon name="store" /></span>}
-                    <span>{s.name}{s.org_id && <small>فرع لـ {s.org_name}</small>}</span>
-                  </span></td>
-                  <td data-l="رمز الدخول"><bdi dir="ltr">{s.slug}</bdi></td>
-                  <td data-l="النشاط">{s.category ?? '—'}</td>
-                  <td data-l="طلبات آخر 24 ساعة" className="num">{s.orders_today}</td>
-                  <td data-l="آخر طلب">{ago(s.last_order)}</td>
-                  <td data-l="الولاء"><span className={`pill${s.loyalty ? ' on' : ''}`}>{s.loyalty ? 'مفعّل' : 'متوقف'}</span></td>
-                  <td className="end"><button className="btn quiet sm" onClick={() => setEdit(s)}>تعديل</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="groups">
+            {mains.map((m, i) => {
+              const rows = [m, ...shops.filter((x) => x.org_id === m.id)]
+              const total = rows.reduce((n, x) => n + x.orders_today, 0)
+              return (
+                <details key={m.id} className="fold group" open={i === 0 && mains.length < 4}>
+                  <summary>
+                    {m.has_logo ? <img src={`/api/logo/${m.id}`} alt="" /> : <span className="ph"><Icon name="store" /></span>}
+                    <span className="t">{m.name}<small>{[m.category, rows.length > 1 ? `${rows.length - 1} فرع` : null, `${total} طلب في 24 ساعة`].filter(Boolean).join('، ')}</small></span>
+                    <span className={`pill${m.loyalty ? ' on' : ''}`}>{m.loyalty ? 'ولاء' : 'بلا ولاء'}</span>
+                  </summary>
+                  <ul className="rows">
+                    {rows.map((x) => (
+                      <li key={x.id}>
+                        <span className="t">{x.org_id ? x.name : 'الرئيسي'}<small><bdi dir="ltr">{x.slug}</bdi>، {x.orders_today} طلب، آخر طلب: {ago(x.last_order)}</small></span>
+                        <button className="btn quiet sm" onClick={() => setEdit(x)}>تعديل</button>
+                      </li>
+                    ))}
+                    <li><button className="btn quiet sm" onClick={() => { setOrg(m.id); setEdit('new') }}><Icon name="plus" />فرع لهذه المنشأة</button></li>
+                  </ul>
+                </details>
+              )
+            })}
+          </div>
         ) : <p className="empty">لا توجد محلات بعد. أضف أول منشأة.</p>}
       </section>
       {edit && (

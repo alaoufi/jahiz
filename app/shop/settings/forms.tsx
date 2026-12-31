@@ -34,9 +34,9 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
         <div className="brand-row"><img src={logo} alt="" /><b>{shop.profile.name}</b><small>{branch ?? 'إدارة المحل'}</small></div>
         <nav aria-label="أقسام إدارة المحل">
           <a href="/shop"><Icon name="list" />شاشة الطلبات</a>
-          {!branch && <a href="#profile"><Icon name="store" />هوية المحل</a>}
-          {!branch && <a href="#loyalty"><Icon name="gift" />بطاقة الولاء</a>}
-          <a href="#place"><Icon name="pin" />الموقع</a>
+          {!branch && <a href="#profile" onClick={() => openFold('profile')}><Icon name="store" />هوية المحل</a>}
+          {!branch && <a href="#loyalty" onClick={() => openFold('loyalty')}><Icon name="gift" />بطاقة الولاء</a>}
+          <a href="#place" onClick={() => openFold('place')}><Icon name="pin" />الموقع</a>
         </nav>
         <div className="me">
           <span><small>رِنّ RINN</small></span>
@@ -50,14 +50,22 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
         </div></header>
         {!branch && <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />}
         {!branch && <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />}
-        <PlaceForm name={shop.profile.name} place={shop.place} onSaved={(place) => setShop({ ...shop, place })} />
+        <PlaceForm name={shop.profile.name} place={shop.place} branchOnly={!!branch} onSaved={(place) => setShop({ ...shop, place })} />
       </main>
     </div>
   )
 }
 
-function Section({ id, title, lead, children }: { id: string; title: string; lead: string; children: React.ReactNode }) {
-  return <section className="section" id={id}><header><h2>{title}</h2><p>{lead}</p></header><div className="body">{children}</div></section>
+/** قسم قابل للطي: العنوان ووصفه في السطر، والحقول تظهر عند الفتح */
+const openFold = (id: string) => { const d = document.getElementById(id) as HTMLDetailsElement | null; if (d) d.open = true }
+
+function Section({ id, title, lead, open, children }: { id: string; title: string; lead: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="fold" id={id} open={open} name="settings">
+      <summary>{title}<small>{lead}</small></summary>
+      <div className="in">{children}</div>
+    </details>
+  )
 }
 
 /** يصغّر الصورة إلى مربع 192 بكسل PNG قبل الرفع */
@@ -93,7 +101,7 @@ function ProfileForm({ profile, categories, onSaved }: {
   const catReady = categories.find((c) => c.id === category)?.ready_text ?? 'طلبك جاهز'
   const preview = logo ?? (logo === undefined && profile.logo ? `/api/logo/${profile.id}?v=${profile.logo}` : null)
   return (
-    <Section id="profile" title="هوية المحل" lead="تظهر لعميلك في صفحة الطلب وبطاقة المحفظة.">
+    <Section id="profile" open title="هوية المحل" lead="الشعار والاسم والنشاط والعبارة">
       <div className="logo-pick">
         {preview ? <img src={preview} alt="شعار المحل" /> : <span className="ph"><Icon name="store" /></span>}
         <label className="btn quiet sm">{preview ? 'تغيير الشعار' : 'إضافة شعار'}
@@ -136,7 +144,7 @@ function LoyaltyForm({ loyalty, branches, onSaved }: { loyalty: Loyalty; branche
   const [days, setDays] = useState(loyalty.days ? String(loyalty.days) : '')
   const { note, busy, save } = useSave()
   return (
-    <Section id="loyalty" title="بطاقة الولاء" lead="ختم مع كل طلب يستلمه العميل، ومكافأة عند اكتمال العدد.">
+    <Section id="loyalty" title="بطاقة الولاء" lead={on ? `مفعّلة: ${goal} طلبات` : 'متوقفة'}>
       <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />تفعيل الأختام</label>
       {on && <>
         <div className="fields">
@@ -172,7 +180,7 @@ function LoyaltyForm({ loyalty, branches, onSaved }: { loyalty: Loyalty; branche
   )
 }
 
-function PlaceForm({ name, place, onSaved }: { name: string; place: Place; onSaved: (p: Place) => void }) {
+function PlaceForm({ name, place, branchOnly, onSaved }: { name: string; place: Place; branchOnly: boolean; onSaved: (p: Place) => void }) {
   const [coords, setCoords] = useState<[number, number] | null>(place.lat == null ? null : [place.lat, place.lng!])
   const [link, setLink] = useState('')
   const [welcome, setWelcome] = useState(place.welcome ?? '')
@@ -190,7 +198,8 @@ function PlaceForm({ name, place, onSaved }: { name: string; place: Place; onSav
       { enableHighAccuracy: true, timeout: 15000 })
   }
   return (
-    <Section id="place" title="الموقع" lead="إذا اقترب صاحب البطاقة من المحل، تظهر بطاقته ورسالة الترحيب على شاشة قفل الآيفون.">
+    <Section id="place" open={branchOnly} title="الموقع" lead={place.lat == null ? 'لم يُحدَّد بعد' : 'محدَّد ✓'}>
+      <p className="note">إذا اقترب صاحب البطاقة من المحل، تظهر بطاقته ورسالة الترحيب على شاشة قفل الآيفون.</p>
       <div className="fields">
         <div className="field">من هذا الجهاز<small>وأنت داخل المحل</small>
           <button type="button" className="btn quiet" onClick={here}><Icon name="pin" />موقعي الحالي</button></div>
