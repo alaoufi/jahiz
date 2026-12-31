@@ -16,14 +16,16 @@ const minutes = (s: number) => {
 type Props = {
   shop: { late: number; goal: number; branch: string | null; located: boolean; profile: { id: string; name: string; logo: number } }
   initial: BoardOrder[]
+  /** الرقم التالي المقترح عند تفعيل التسلسل الآلي، وإلا فارغ */
+  next: string
   /** الاشتراكات مفعّلة؟ والتنبيه يظهر قبل الانتهاء بأسبوع، ومع stop تتوقف إضافة الطلبات */
   subs: boolean; notice: { stop: boolean; text: string } | null
 }
-export default function Board({ shop, initial, subs, notice }: Props) {
+export default function Board({ shop, initial, next, subs, notice }: Props) {
   const [orders, setOrders] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [invoice, setInvoice] = useState('')
+  const [invoice, setInvoice] = useState(next)
   const [sheet, setSheet] = useState<string | null>(null)
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   const goal = shop.goal
@@ -82,7 +84,8 @@ export default function Board({ shop, initial, subs, notice }: Props) {
     if (notice?.stop) { await ask({ tone: 'warn', size: 'md', title: 'الخدمة متوقفة', text: notice.text, ok: 'حسنًا', cancel: null }); return }
     setBusy(true)
     let id = ''
-    if (await run(async () => { id = (await api('/api/shop/orders', { invoice })).order.id })) { setSheet(id); setInvoice('') }
+    let after = ''
+    if (await run(async () => { const r = await api<{ order: { id: string }; next: string }>('/api/shop/orders', { invoice }); id = r.order.id; after = r.next })) { setSheet(id); setInvoice(after) }
     setBusy(false)
   }
 

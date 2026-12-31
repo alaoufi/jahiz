@@ -1,5 +1,6 @@
 import { body, fail, sessionShop } from '@/lib/http'
 import { cleanInvoice, createOrder, DuplicateInvoice, getShop, invoiceLive, listBoard } from '@/lib/store'
+import { nextInvoice, seqOn } from '@/lib/numbering'
 import { renewText, subOf, subsConfig } from '@/lib/subs'
 
 async function shop() {
@@ -25,7 +26,8 @@ export async function POST(req: Request) {
   const dup = 'هذا الرقم له طلب قائم الآن. سلّمه أو ألغه أولًا.'
   if (await invoiceLive(s.id, invoice)) return fail(409, dup)
   try {
-    return Response.json({ order: await createOrder(s, Date.now(), invoice) })
+    const order = await createOrder(s, Date.now(), invoice)
+    return Response.json({ order, next: (await seqOn(s.id)) ? nextInvoice(invoice) : '' })
   } catch (e) {
     if (e instanceof DuplicateInvoice) return fail(409, dup)
     throw e

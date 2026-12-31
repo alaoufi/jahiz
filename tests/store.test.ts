@@ -161,3 +161,23 @@ test('رقم الطلب لا يكون له طلبان قائمان معًا، و
   expect(await s.invoiceLive(d.id, 'F-77')).toBe(false)
   expect((await s.createOrder(d, at, 'F-77')).label).toBe('F-77')
 })
+
+test('التسلسل الآلي: التالي بعد آخر رقم أُدخل، ويحافظ على البادئة والأصفار', async () => {
+  const n = await import('../lib/numbering')
+  expect(n.nextInvoice('1045')).toBe('1046')
+  expect(n.nextInvoice('A-009')).toBe('A-010')
+  expect(n.nextInvoice('99')).toBe('100')
+  expect(n.nextInvoice('INV')).toBe('')
+  expect(n.nextInvoice('9'.repeat(20))).toBe('')
+  const d = await make('seq'), at = Date.now()
+  expect(await n.seqOn(d.id)).toBe(false)
+  expect(await n.suggestInvoice(d.id)).toBe('')
+  await n.setSeq(d.id, true)
+  expect(await n.seqOn(d.id)).toBe(true)
+  await s.createOrder(d, at, '500')
+  expect(await n.suggestInvoice(d.id)).toBe('501')
+  await s.createOrder(d, at + 1, '720') // عدّل الرقم: يكمل مما كتب
+  expect(await n.suggestInvoice(d.id)).toBe('721')
+  await n.setSeq(d.id, false)
+  expect(await n.seqOn(d.id)).toBe(false)
+})

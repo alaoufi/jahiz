@@ -24,10 +24,12 @@ export type SettingsProps = {
   shop: { place: Place; loyalty: Loyalty; profile: Profile }
   categories: { id: string; name: string; ready_text: string | null }[]
   branch: string | null; branches: Branch[]; subs: boolean
+  /** التسلسل الآلي لرقم الطلب مفعّل؟ */
+  seq: boolean
 }
 
 /** إدارة المحل: هوية المحل، ثم بطاقة الولاء، ثم الموقع. الفرع يرى الموقع فقط */
-export default function ShopSettings({ shop: initial, categories, branch, branches, subs }: SettingsProps) {
+export default function ShopSettings({ shop: initial, categories, branch, branches, subs, seq }: SettingsProps) {
   const [shop, setShop] = useState(initial)
   const logo = shop.profile.logo ? `/api/logo/${shop.profile.id}?v=${shop.profile.logo}` : '/icon-192.png'
   return (
@@ -38,6 +40,7 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
         </div></header>
         {!branch && <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />}
         {!branch && <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />}
+        <NumberingForm seq={seq} />
         <PlaceForm name={shop.profile.name} place={shop.place} branchOnly={!!branch} onSaved={(place) => setShop({ ...shop, place })} />
     </ShopShell>
   )
@@ -120,6 +123,22 @@ function ProfileForm({ profile, categories, onSaved }: {
         }}>حفظ الهوية</button>
         {note && <p className="ok" role="status">{note}</p>}
       </div>
+    </Section>
+  )
+}
+
+function NumberingForm({ seq }: { seq: boolean }) {
+  const [on, setOn] = useState(seq)
+  const { note, busy, save } = useSave()
+  return (
+    <Section id="numbering" icon="list" tint="sky" title="رقم الطلب" lead={on ? 'متسلسل آليًا' : 'يُكتب يدويًا'}>
+      <label className="check"><input type="checkbox" checked={on} disabled={busy} onChange={async (e) => {
+        const want = e.target.checked
+        setOn(want)
+        if (!(await save('/api/shop/numbering', { on: want }, want ? 'تم تفعيل التسلسل.' : 'تم إيقاف التسلسل.'))) setOn(!want)
+      }} />تسلسل آلي بعد أول رقم</label>
+      <p className="note">اكتب رقم أول فاتورة، وبعدها يظهر الرقم التالي جاهزًا في «طلب جديد». إن عدّلت الرقم يكمل التسلسل مما كتبت.</p>
+      {note && <p className="ok" role="status">{note}</p>}
     </Section>
   )
 }
