@@ -2,9 +2,13 @@ self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 self.addEventListener('push', (e) => {
   const d = e.data ? e.data.json() : {}
+  // الصفحة المفتوحة تُوقَظ فورًا لترنّ، والإشعار يظهر بصوت النظام واهتزاز طويل ويبقى حتى يُلمس
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((list) => list.forEach((c) => c.postMessage({ type: 'ring' }))))
   e.waitUntil(self.registration.showNotification(d.title || 'طلبك جاهز', {
-    body: d.body, tag: d.tag, renotify: !!d.tag, requireInteraction: true, icon: '/icon-192.png',
-    dir: 'rtl', lang: 'ar', vibrate: [400, 150, 400, 150, 400], data: { url: d.url || '/', done: d.done },
+    body: d.body, tag: d.tag, renotify: !!d.tag, requireInteraction: true, silent: false,
+    icon: '/icon-192.png', badge: '/icon-192.png', timestamp: Date.now(),
+    dir: 'rtl', lang: 'ar', vibrate: [600, 200, 600, 200, 600, 200, 1000], data: { url: d.url || '/', done: d.done },
     // زر «تم الاستلام» داخل الإشعار نفسه (المتصفحات التي لا تدعم الأزرار تفتح الصفحة وفيها الزر)
     actions: d.done ? [{ action: 'received', title: 'تم الاستلام' }] : [],
   }))

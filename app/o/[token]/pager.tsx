@@ -19,20 +19,40 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
   const [installable, setInstallable] = useState(false)
   const live = o.status === 'preparing' || o.status === 'ready'
 
+  /** رنّة قوية: ثلاث نغمات صاعدة بموجة حادة وصوت مرتفع، مع اهتزاز طويل */
   const chime = useCallback(() => {
-    navigator.vibrate?.([400, 150, 400, 150, 400])
+    navigator.vibrate?.([600, 200, 600, 200, 600, 200, 1000])
     const ctx = audio.current
     if (!ctx) return
     void ctx.resume()
-    ;[0, 0.25, 0.5, 1.2, 1.45, 1.7].forEach((at, i) => {
+    ;[0, 0.22, 0.44, 0.9, 1.12, 1.34].forEach((at, i) => {
       const osc = ctx.createOscillator(), gain = ctx.createGain()
-      osc.frequency.value = [660, 830, 990][i % 3]
-      gain.gain.setValueAtTime(0.4, ctx.currentTime + at)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.45)
+      osc.type = 'square'
+      osc.frequency.value = [880, 1175, 1568][i % 3]
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at)
+      gain.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + at + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.2)
       osc.connect(gain).connect(ctx.destination)
-      osc.start(ctx.currentTime + at); osc.stop(ctx.currentTime + at + 0.5)
+      osc.start(ctx.currentTime + at); osc.stop(ctx.currentTime + at + 0.22)
     })
   }, [])
+
+  // المتصفح لا يسمح بالصوت قبل أول لمسة: أي لمسة للصفحة تجهّز الصوت، لا زر «نبّهني» وحده
+  useEffect(() => {
+    const unlock = () => { audio.current ??= new AudioContext(); void audio.current.resume() }
+    window.addEventListener('pointerdown', unlock, { once: true })
+    return () => window.removeEventListener('pointerdown', unlock)
+  }, [])
+
+  /** يكرر الرنّة حتى يوقفها العميل أو يستلم، وبحد أقصى دقيقة */
+  const [ringing, setRinging] = useState(false)
+  useEffect(() => {
+    if (!ringing) return
+    chime()
+    const t = setInterval(chime, 2400)
+    const stop = setTimeout(() => setRinging(false), 60_000)
+    return () => { clearInterval(t); clearTimeout(stop); navigator.vibrate?.(0) }
+  }, [ringing, chime])
 
   useEffect(() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -58,13 +78,20 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
     const t = setInterval(poll, 3000)
     const seen = () => { if (!document.hidden) void poll() }
     document.addEventListener('visibilitychange', seen)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen) }
+    // الإشعار يوقظ الصفحة فورًا بدل انتظار التحديث الدوري
+    const woke = () => void poll()
+    navigator.serviceWorker?.addEventListener('message', woke)
+    return () => {
+      clearInterval(t); document.removeEventListener('visibilitychange', seen)
+      navigator.serviceWorker?.removeEventListener('message', woke)
+    }
   }, [token, live])
 
   useEffect(() => {
-    if (o.status === 'ready' && o.reminds > heard.current) { heard.current = o.reminds; chime() }
+    if (o.status === 'ready' && o.reminds > heard.current) { heard.current = o.reminds; setRinging(true) }
+    if (o.status !== 'ready') setRinging(false)
     document.title = o.status === 'ready' ? `✅ ${o.readyText}` : `طلب ${o.number}`
-  }, [o.status, o.reminds, o.number, chime])
+  }, [o.status, o.reminds, o.number, o.readyText])
 
   async function arm() {
     audio.current ??= new AudioContext()
@@ -104,6 +131,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
         </div>
       </div>
       {o.status === 'ready' && <p className="sub">تفضل بالاستلام من الكاونتر</p>}
+      {ringing && <button className="btn quiet mute" onClick={() => setRinging(false)}>إيقاف الصوت</button>}
       {o.status === 'ready' && o.mine && (
         <button className="btn received" disabled={receiving} onClick={async () => {
           setReceiving(true)

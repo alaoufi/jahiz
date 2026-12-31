@@ -103,19 +103,19 @@ function Head({ title, lead, children }: { title: string; lead: string; children
 function Home({ stats, shops, rights }: { stats: Stats; shops: ShopRow[]; rights: Rights }) {
   const busy = [...shops].filter((s) => s.orders_today > 0).sort((a, b) => b.orders_today - a.orders_today).slice(0, 5)
   const tiles = [
-    { label: 'المنشآت', value: stats.orgs, href: '/admin?tab=shops' },
-    { label: 'الفروع', value: stats.branches, href: '/admin?tab=shops' },
-    { label: 'طلبات 24 ساعة', value: stats.today },
-    { label: 'متوسط التجهيز', value: stats.ready_avg == null ? '—' : stats.ready_avg, unit: 'دقيقة' },
-    ...(rights.members ? [{ label: 'الأعضاء', value: stats.members, href: '/admin?tab=members' }] : []),
-    ...(rights.categories ? [{ label: 'الأنشطة', value: stats.categories, href: '/admin?tab=categories' }] : []),
+    { label: 'المنشآت', value: stats.orgs, href: '/admin?tab=shops', icon: 'store', tint: 'sky' },
+    { label: 'الفروع', value: stats.branches, href: '/admin?tab=shops', icon: 'pin', tint: 'teal' },
+    { label: 'طلبات 24 ساعة', value: stats.today, icon: 'list', tint: 'mint' },
+    { label: 'متوسط التجهيز', value: stats.ready_avg == null ? '—' : stats.ready_avg, unit: 'دقيقة', icon: 'clock', tint: 'amber' },
+    ...(rights.members ? [{ label: 'الأعضاء', value: stats.members, href: '/admin?tab=members', icon: 'users', tint: 'lilac' }] : []),
+    ...(rights.categories ? [{ label: 'الأنشطة', value: stats.categories, href: '/admin?tab=categories', icon: 'tag', tint: 'rose' }] : []),
   ]
   return (
     <>
       <div className="tiles">
         {tiles.map((t) => {
-          const body = <><span className="v">{t.value}{'unit' in t && t.value !== '—' && <small>{t.unit}</small>}</span><span className="l">{t.label}</span></>
-          return t.href ? <a key={t.label} className="tile" href={t.href}>{body}</a> : <div key={t.label} className="tile">{body}</div>
+          const body = <><span className="ico"><Icon name={t.icon} /></span><span className="v">{t.value}{'unit' in t && t.value !== '—' && <small>{t.unit}</small>}</span><span className="l">{t.label}</span></>
+          return t.href ? <a key={t.label} className={`tile tint-${t.tint}`} href={t.href}>{body}</a> : <div key={t.label} className={`tile tint-${t.tint}`}>{body}</div>
         })}
       </div>
       <section className="panel">

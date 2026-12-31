@@ -59,10 +59,10 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
 /** قسم قابل للطي: العنوان ووصفه في السطر، والحقول تظهر عند الفتح */
 const openFold = (id: string) => { const d = document.getElementById(id) as HTMLDetailsElement | null; if (d) d.open = true }
 
-function Section({ id, title, lead, open, children }: { id: string; title: string; lead: string; open?: boolean; children: React.ReactNode }) {
+function Section({ id, title, lead, open, icon, tint, children }: { id: string; title: string; lead: string; open?: boolean; icon: string; tint: string; children: React.ReactNode }) {
   return (
-    <details className="fold" id={id} open={open} name="settings">
-      <summary>{title}<small>{lead}</small></summary>
+    <details className={`fold tint-${tint}`} id={id} open={open} name="settings">
+      <summary><span className="chip"><Icon name={icon} /></span>{title}<small>{lead}</small></summary>
       <div className="in">{children}</div>
     </details>
   )
@@ -101,7 +101,7 @@ function ProfileForm({ profile, categories, onSaved }: {
   const catReady = categories.find((c) => c.id === category)?.ready_text ?? 'طلبك جاهز'
   const preview = logo ?? (logo === undefined && profile.logo ? `/api/logo/${profile.id}?v=${profile.logo}` : null)
   return (
-    <Section id="profile" open title="هوية المحل" lead="الشعار والاسم والنشاط والعبارة">
+    <Section id="profile" icon="store" tint="sky" open title="هوية المحل" lead="الشعار والاسم والنشاط والعبارة">
       <div className="logo-pick">
         {preview ? <img src={preview} alt="شعار المحل" /> : <span className="ph"><Icon name="store" /></span>}
         <label className="btn quiet sm">{preview ? 'تغيير الشعار' : 'إضافة شعار'}
@@ -144,7 +144,7 @@ function LoyaltyForm({ loyalty, branches, onSaved }: { loyalty: Loyalty; branche
   const [days, setDays] = useState(loyalty.days ? String(loyalty.days) : '')
   const { note, busy, save } = useSave()
   return (
-    <Section id="loyalty" title="بطاقة الولاء" lead={on ? `مفعّلة: ${goal} طلبات` : 'متوقفة'}>
+    <Section id="loyalty" icon="gift" tint="amber" title="بطاقة الولاء" lead={on ? `مفعّلة: ${goal} طلبات` : 'متوقفة'}>
       <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />تفعيل الأختام</label>
       {on && <>
         <div className="fields">
@@ -198,7 +198,7 @@ function PlaceForm({ name, place, branchOnly, onSaved }: { name: string; place: 
       { enableHighAccuracy: true, timeout: 15000 })
   }
   return (
-    <Section id="place" open={branchOnly} title="الموقع" lead={place.lat == null ? 'لم يُحدَّد بعد' : 'محدَّد ✓'}>
+    <Section id="place" icon="pin" tint="mint" open={branchOnly} title="الموقع" lead={place.lat == null ? 'لم يُحدَّد بعد' : 'محدَّد ✓'}>
       <p className="note">إذا اقترب صاحب البطاقة من المحل، تظهر بطاقته ورسالة الترحيب على شاشة قفل الآيفون.</p>
       <div className="fields">
         <div className="field">من هذا الجهاز<small>وأنت داخل المحل</small>

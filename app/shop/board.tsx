@@ -95,7 +95,7 @@ export default function Board({ shop, initial }: Props) {
       {error && <p className="offline" role="alert">{error}</p>}
       <Locate located={shop.located} />
       <div className="lanes">
-        <details className="fold plain" open>
+        <details className="fold lane tint-amber" open>
           <summary>قيد التحضير <span className="count">{preparing.length}</span></summary>
           {!preparing.length && <p className="none">لا توجد طلبات. اضغط «طلب جديد» ليظهر الرقم والرمز.</p>}
           <div className="grid">
@@ -114,7 +114,7 @@ export default function Board({ shop, initial }: Props) {
             })}
           </div>
         </details>
-        <details className="fold plain" open>
+        <details className="fold lane tint-mint" open>
           <summary>جاهزة تنتظر العميل <span className="count">{ready.length}</span></summary>
           {!ready.length && <p className="none">اضغط رقم الطلب عند جاهزيته لينتقل هنا ويصل التنبيه للعميل.</p>}
           <div className="grid">
@@ -130,7 +130,7 @@ export default function Board({ shop, initial }: Props) {
             ))}
           </div>
         </details>
-        <details className="fold plain">
+        <details className="fold lane quiet">
           <summary>تم تسليمها اليوم <span className="count">{done.length}</span></summary>
           {!done.length && <p className="none">اضغط الطلب الجاهز عند تسليمه، أو يؤكد العميل استلامه من جواله، فيظهر هنا.</p>}
           <div className="grid">
