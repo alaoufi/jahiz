@@ -127,4 +127,12 @@ test('الطلب المستلم يخرج من الرئيسية إلى الأرش
   expect(row.picked_at).toBeGreaterThanOrEqual(row.ready_at!)
   expect((await s.getOrder(o.token))!.status).toBe('picked_up')
   expect(await s.act(id.id, o.id, 'pickup')).toBe(false)
+  // الحذف من الأرشيف: للمنتهي فقط، ولمحله فقط
+  const live = await s.createOrder(id, Date.now())
+  expect(await s.deleteArchived(id.id, live.id)).toBe(false)
+  expect(await s.deleteArchived('other-shop', o.id)).toBe(false)
+  expect(await s.deleteArchived(id.id, o.id)).toBe(true)
+  expect(await s.listArchive(id.id, 1)).toEqual([])
+  expect((await s.listBoard(id)).length).toBe(1)
+  expect(await s.getOrder(o.token)).toBeNull()
 })

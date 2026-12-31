@@ -325,3 +325,9 @@ export async function shopStats(shop: Shop, now = Date.now()) {
   })
   return { ...(t as { today: number; week: number; month: number; delivered: number; cancelled: number; prep: number | null; wait: number | null; stars: number | null; ratings: number }), days }
 }
+
+/** حذف طلب منتهٍ من الأرشيف نهائيًا (مع تقييمه). الطلبات الحية لا تُحذف من هنا */
+export async function deleteArchived(shopId: string, orderId: string) {
+  return (await q(`delete from orders where id = ?1 and shop_id = ?2 and status in ('picked_up', 'cancelled', 'expired') returning id`,
+    [orderId, shopId])).length > 0
+}

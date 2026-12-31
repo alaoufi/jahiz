@@ -119,6 +119,7 @@ ul, ol { padding: 0; }
   .side nav a[aria-current] { background: var(--t-mint); color: var(--i-mint); }
   .side nav svg { width: 20px; height: 20px; }
   .brand-row small, .side .me small { display: none; }
+  .brand-row b { grid-row: span 2; align-self: center; }
   .dash > .pane { padding-bottom: 92px; }
   .side .me { margin: 0; margin-inline-start: auto; border: 0; padding: 0; gap: 14px; }
   .pane { padding-top: 18px; }
@@ -130,9 +131,10 @@ ul, ol { padding: 0; }
   .side .back svg { width: 18px; height: 18px; }
 }
 /* الشاشات الضيقة (جوال بحجم عرض مكبّر): نصغّر الواجهة كلها لتبقى متناسقة كما في الشاشات العادية */
-@media (max-width: 345px) { html { zoom: .88; } }
-@media (max-width: 310px) { html { zoom: .8; } }
-@media (max-width: 285px) { html { zoom: .72; } }
+@media (max-width: 375px) { html { zoom: .92; } }
+@media (max-width: 345px) { html { zoom: .86; } }
+@media (max-width: 310px) { html { zoom: .78; } }
+@media (max-width: 285px) { html { zoom: .7; } }
 
 /* أرقام اللوحة الرئيسية */
 .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
@@ -434,8 +436,6 @@ dialog.msg p { color: var(--soft); font-size: var(--f-s); margin-top: 6px; }
 .seg { display: inline-flex; background: var(--card); border-radius: 12px; padding: 3px; box-shadow: var(--shadow); }
 .seg a { padding: 6px 12px; border-radius: 9px; font-size: var(--f-s); font-weight: 500; text-decoration: none; color: var(--soft); white-space: nowrap; }
 .seg a[aria-current] { background: var(--ink); color: #fff; }
-.rows.arch li { justify-content: flex-start; }
-.rows.arch li:last-child { justify-content: flex-start; }
 .rows.arch .no { min-width: 44px; font-size: var(--f-l); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rows.arch .t { flex: 1; display: grid; min-width: 0; font-weight: 400; }
 .rows.arch .t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -532,3 +532,16 @@ html { scroll-behavior: smooth; }
 .pager .by { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; font-size: var(--f-xs); opacity: .8; }
 .pager .by a { color: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
 .pager .stub-wrap { margin-block: 12px; }
+
+/* الأرشيف: بطاقة من سطرين لكل طلب. الرقم والحالة والحذف فوق، والوقت والمدد تحت */
+ul.arch { list-style: none; display: grid; gap: 8px; padding: 0 12px 12px; }
+ul.arch li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 8px; align-items: center; padding: 8px 12px; border-radius: 14px; background: var(--paper); border-inline-start: 4px solid var(--line); }
+ul.arch li.st-picked_up { border-inline-start-color: var(--go); }
+ul.arch li.st-cancelled { border-inline-start-color: #e58b82; }
+ul.arch li.st-expired { border-inline-start-color: var(--bell); }
+ul.arch .no { font-size: var(--f-l); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.3; text-align: start; }
+ul.arch .meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--f-xs); color: var(--soft); }
+ul.arch .said { grid-column: 1 / -1; font-size: var(--f-xs); color: var(--ink); }
+ul.arch .del { width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--soft); display: grid; place-items: center; transition: background .15s, color .15s; }
+ul.arch .del:hover, ul.arch .del:focus-visible { background: var(--t-rose); color: #8f2118; }
+ul.arch .del svg { width: 17px; height: 17px; }
