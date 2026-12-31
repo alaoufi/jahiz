@@ -16,7 +16,19 @@ export async function syncCustomer(orderId: string, alert: boolean) {
   const url = `${appUrl()}/o/${token}`
   const [me] = await q<{ device_id: string; code: string }>(
     `select cu.device_id, cu.code from cards c join customers cu on cu.device_id = c.device_id where c.id = ?1 and cu.google_saved = 1`, [order.card_id])
+  // رنّة الاتصال لمن سجّل جواله: عند الجاهزية والتذكير فقط
+  const ringIt = async () => {
+    if (!alert || done) return
+    const { ring, ringConfigured, ringSettings } = await import('./ring')
+    if (!ringConfigured()) return
+    const s = await ringSettings()
+    if (!s.on) return
+    const [who] = await q<{ phone: string | null }>(
+      'select cu.phone from cards c join customers cu on cu.device_id = c.device_id where c.id = ?1', [order.card_id])
+    if (who?.phone) await ring(who.phone, s.seconds)
+  }
   const results = await Promise.allSettled([
+    ringIt(),
     alert ? pushWeb(order.card_id, done ? { title, body, url, tag: orderId } : { title, body, url, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : null,
     import('./apple-wallet').then(({ appleEnabled, syncApple }) => (appleEnabled() ? syncApple(order.card_id!) : null)),
     googleEnabled()

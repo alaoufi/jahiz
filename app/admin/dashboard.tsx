@@ -64,10 +64,10 @@ export type Tab = 'home' | 'shops' | 'stats' | 'customers' | 'subs' | 'categorie
 type Stats = { orgs: number; branches: number; today: number; ready_avg: number | null; members: number; categories: number }
 type Rights = { categories: boolean; members: boolean; subs: boolean }
 
-export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform, customers, phone }: {
+export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform, customers, phone, ring }: {
   tab: Tab; me: Admin & { roleName: string }; rights: Rights
   stats: Stats; shops: ShopRow[]; categories: Category[]; members: Admin[]
-  subs: SubsConfig; platform: Platform | null; customers: Customers | null; phone: string
+  subs: SubsConfig; platform: Platform | null; customers: Customers | null; phone: string; ring: RingInfo | null
 }) {
   const nav: { id: Tab; label: string; icon: string; show: boolean; lead: string }[] = [
     { id: 'home', label: 'الرئيسية', icon: 'home', show: true, lead: 'نظرة على المنشآت والطلبات.' },
@@ -98,7 +98,7 @@ export default function Dashboard({ tab, me, rights, stats, shops, categories, m
         </div>
       </aside>
       <main className="pane">
-        {tab === 'home' && <><Head title={here.label} lead={here.lead} /><Home stats={stats} shops={shops} rights={rights} phone={phone} /></>}
+        {tab === 'home' && <><Head title={here.label} lead={here.lead} /><Home stats={stats} shops={shops} rights={rights} phone={phone} ring={ring} /></>}
         {tab === 'shops' && <Shops initial={shops} categories={categories} head={here} />}
         {tab === 'stats' && platform && <><Head title={here.label} lead={here.lead} /><PlatformStats p={platform} shops={shops} subs={subs} /></>}
         {tab === 'customers' && customers && <><Head title={here.label} lead={here.lead} /><CustomerStats c={customers} canEdit={rights.subs} /></>}
@@ -114,7 +114,7 @@ function Head({ title, lead, children }: { title: string; lead: string; children
   return <header className="pane-head"><div><h1>{title}</h1><p>{lead}</p></div>{children}</header>
 }
 
-function Home({ stats, shops, rights, phone }: { stats: Stats; shops: ShopRow[]; rights: Rights; phone: string }) {
+function Home({ stats, shops, rights, phone, ring }: { stats: Stats; shops: ShopRow[]; rights: Rights; phone: string; ring: RingInfo | null }) {
   const busy = [...shops].filter((s) => s.orders_today > 0).sort((a, b) => b.orders_today - a.orders_today).slice(0, 5)
   const tiles = [
     { label: 'المنشآت', value: stats.orgs, href: '/admin?tab=shops', icon: 'store', tint: 'sky' },
@@ -141,7 +141,51 @@ function Home({ stats, shops, rights, phone }: { stats: Stats; shops: ShopRow[];
         ) : <p className="empty">لا طلبات في آخر 24 ساعة. أضف منشأة من «المحلات» لتبدأ.</p>}
       </section>
       {rights.subs && <Provider initial={phone} />}
+      {ring && <Ring initial={ring} />}
     </>
+  )
+}
+
+type RingLog = { total: number; last: { at: number; ok: boolean; text: string } | null }
+type RingInfo = { ready: boolean; settings: { on: boolean; seconds: number }; log: RingLog }
+/** رنّة الاتصال: عند «جاهز» يرنّ جوال العميل رنّة قصيرة تنقطع قبل الرد */
+function Ring({ initial }: { initial: RingInfo }) {
+  const [s, setS] = useState(initial.settings)
+  const [log, setLog] = useState(initial.log)
+  const [saved, setSaved] = useState('')
+  const [to, setTo] = useState('')
+  const [tested, setTested] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = useAction<{ settings: RingInfo['settings'] }>('/api/admin/ring', (r) => setS(r.settings))
+  const test = useAction<{ result: { ok: boolean; text: string }; log: RingLog }>('/api/admin/ring', (r) => { setTested(r.result); setLog(r.log) })
+  return (
+    <details className="fold tint-amber">
+      <summary><span className="chip"><Icon name="clock" /></span><span className="tt">رنّة الاتصال
+        <small>{!initial.ready ? 'غير مربوطة بمزود' : s.on ? `مفعّلة: ${s.seconds} ثانية` : 'متوقفة'}</small></span></summary>
+      <div className="in">
+        <p className="note">عند «جاهز» يرنّ جوال العميل المسجل رنّة قصيرة تنقطع وحدها قبل الرد. لا تحتاج من العميل أي إعداد، وتعمل على الآيفون والأندرويد.</p>
+        {!initial.ready && <p className="error" role="alert">أضف في إعدادات Cloudflare الأسرار الثلاثة: TWILIO_ACCOUNT_SID وTWILIO_AUTH_TOKEN وTWILIO_FROM، ثم أعد فتح الصفحة.</p>}
+        <form onSubmit={(e) => { e.preventDefault(); setSaved(''); void save.run({ on: s.on, seconds: s.seconds }, () => setSaved('تم الحفظ.')) }}>
+          <label className="check"><input type="checkbox" checked={s.on} onChange={(e) => setS({ ...s, on: e.target.checked })} />تفعيل الرنّة عند الجاهزية والتذكير</label>
+          <label className="field">مدة الرنّة بالثواني<small>من 5 إلى 30. الأقصر أقل احتمالًا أن يرد العميل</small>
+            <input type="number" inputMode="numeric" min={5} max={30} value={s.seconds} onChange={(e) => setS({ ...s, seconds: Number(e.target.value) })} /></label>
+          <div className="actions">
+            <button className="btn go" disabled={save.busy}>حفظ</button>
+            {saved && <p className="ok" role="status">{saved}</p>}
+            {save.error && <p className="error" role="alert">{save.error}</p>}
+          </div>
+        </form>
+        <form onSubmit={(e) => { e.preventDefault(); setTested(null); void test.run({ test: to }) }}>
+          <label className="field">جرّب على جوال<small>يرنّ هذا الرقم الآن بالمدة المحفوظة</small>
+            <input type="tel" inputMode="tel" dir="ltr" maxLength={16} placeholder="05xxxxxxxx" value={to} onChange={(e) => setTo(e.target.value)} required /></label>
+          <div className="actions">
+            <button className="btn" disabled={test.busy || !initial.ready}>جرّب الرنّة</button>
+            {tested && <p className={tested.ok ? 'ok' : 'error'} role="status">{tested.text}</p>}
+            {test.error && <p className="error" role="alert">{test.error}</p>}
+          </div>
+        </form>
+        <p className="note">رنّات أُرسلت: {log.total}.{log.last && ` آخر محاولة: ${log.last.text}`}</p>
+      </div>
+    </details>
   )
 }
 

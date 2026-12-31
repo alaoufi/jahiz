@@ -643,3 +643,7 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .pager .steps small { color: var(--soft); font-size: var(--f-xs); }
 .pager .steps .share { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--t-sky); color: var(--i-sky); vertical-align: middle; }
 .pager .steps .share svg { width: 15px; height: 15px; }
+
+/* نماذج متتالية داخل قسم واحد */
+.fold .in > form { display: grid; gap: 10px; }
+.fold .in > form + form { margin-top: 6px; padding-top: 12px; border-top: 1.5px dashed var(--line); }

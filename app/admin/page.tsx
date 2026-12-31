@@ -2,6 +2,7 @@ import { ROLE_NAMES, adminCount, adminStats, can, currentAdmin, listAdmins, list
 import { customerStats } from '@/lib/customers'
 import { listCategories } from '@/lib/store'
 import { providerPhone } from '@/lib/provider'
+import { ringConfigured, ringLog, ringSettings } from '@/lib/ring'
 import { platformStats, subsConfig } from '@/lib/subs'
 import Dashboard, { AdminLogin, type Tab } from './dashboard'
 
@@ -17,5 +18,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return <Dashboard tab={show} me={{ ...me, roleName: ROLE_NAMES[me.role] }} rights={rights}
     stats={await adminStats()} shops={await listShops()} categories={await listCategories()}
     members={rights.members ? await listAdmins() : []} subs={await subsConfig()}
-    platform={show === 'stats' ? await platformStats() : null} customers={show === 'customers' ? await customerStats(Date.now(), rights.subs) : null} phone={await providerPhone()} />
+    platform={show === 'stats' ? await platformStats() : null} customers={show === 'customers' ? await customerStats(Date.now(), rights.subs) : null} phone={await providerPhone()}
+    ring={rights.subs ? { ready: ringConfigured(), settings: await ringSettings(), log: await ringLog() } : null} />
 }

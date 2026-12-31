@@ -245,3 +245,20 @@ test('تسجيل العميل برقم جواله: يُحفظ الرقم ولا 
   expect(JSON.stringify(hidden)).not.toContain('0551234567') // المشغّل لا يرى الأرقام
   expect(JSON.stringify(shown)).toContain('0551234567')
 })
+
+test('رنّة الاتصال: صيغة الرقم والإعدادات، ولا اتصال بلا أسرار المزود', async () => {
+  const r = await import('../lib/ring')
+  expect(r.e164('0551234567')).toBe('+966551234567')
+  expect(r.e164('966551234567')).toBe('+966551234567')
+  expect(r.e164('+966551234567')).toBe('+966551234567')
+  expect(r.e164('12345')).toBeNull(); expect(r.e164(null)).toBeNull()
+  expect(await r.ringSettings()).toEqual({ on: false, seconds: 10 })
+  expect(r.cleanRing({ on: true, seconds: 4 })).toBeNull()
+  expect(r.cleanRing({ on: true, seconds: 31 })).toBeNull()
+  await r.saveRing(r.cleanRing({ on: true, seconds: 8 })!)
+  expect(await r.ringSettings()).toEqual({ on: true, seconds: 8 })
+  expect(r.ringConfigured()).toBe(false)
+  expect((await r.ring('0551234567', 8)).ok).toBe(false) // بلا أسرار: لا يُرسل شيء
+  expect((await r.ringLog()).total).toBe(0)
+  await r.saveRing({ on: false, seconds: 10 })
+})
