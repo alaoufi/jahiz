@@ -584,3 +584,15 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .pager .mycode { font-size: var(--f-s); color: inherit; opacity: .85; text-underline-offset: 4px; }
 /* الكاشير يمسح رمز العميل */
 .sheet .or { font-size: var(--f-s); color: var(--soft); }
+
+/* ملصق التسجيل عند الكاشير */
+.poster { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px 16px; background: var(--paper); }
+.poster article { width: min(420px, 100%); background: #fff; border-radius: 28px; padding: 28px 24px; text-align: center; display: grid; gap: 12px; justify-items: center; box-shadow: var(--shadow); border-top: 10px solid var(--go); }
+.poster .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
+.poster .brand img { width: 34px; height: 34px; border-radius: 10px; }
+.poster h1 { font-size: var(--f-2xl); color: var(--ink); }
+.poster .lead { color: var(--soft); font-weight: 500; }
+.poster .qr { width: min(260px, 70vw); aspect-ratio: 1; }
+.poster .qr svg { width: 100%; height: 100%; display: block; }
+.poster ol { text-align: start; padding-inline-start: 22px; display: grid; gap: 6px; font-size: var(--f-s); color: var(--ink); }
+@media print { .noprint { display: none !important; } .poster { background: #fff; min-height: auto; } .poster article { box-shadow: none; width: 150mm; } html { zoom: 1 !important; } }

@@ -41,6 +41,10 @@ export default function ShopSettings({ shop: initial, categories, branch, branch
         {!branch && <ProfileForm profile={shop.profile} categories={categories} onSaved={(profile) => setShop({ ...shop, profile })} />}
         {!branch && <LoyaltyForm loyalty={shop.loyalty} branches={branches} onSaved={(loyalty) => setShop({ ...shop, loyalty })} />}
         <NumberingForm seq={seq} />
+        <Section id="poster" icon="card" tint="mint" title="ملصق التسجيل" lead="رمز يمسحه العميل الجديد مرة واحدة">
+          <p className="note">ضعه عند الكاشير. العميل الجديد يمسحه بكاميرا جواله فيحصل على رمزه الثابت ويحفظه، وبعدها يعرض رمزه فقط.</p>
+          <div className="actions"><a className="btn go" href="/poster" target="_blank" rel="noopener">فتح الملصق للطباعة</a></div>
+        </Section>
         <PlaceForm name={shop.profile.name} place={shop.place} branchOnly={!!branch} onSaved={(place) => setShop({ ...shop, place })} />
     </ShopShell>
   )
