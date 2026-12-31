@@ -565,3 +565,10 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .compose input { flex: 1 1 150px; }
 .compose .new-order { flex: 0 1 auto; }
 .new-order:disabled { opacity: .45; filter: grayscale(.5); cursor: not-allowed; box-shadow: none; }
+
+/* اختيار بين بديلين: العنوان وتحته شرحه */
+.check.pick { align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--field); }
+.check.pick:has(input:checked) { background: #fff; box-shadow: 0 0 0 1.5px var(--go-deep) inset; }
+.check.pick input { margin-top: 3px; }
+.check.pick span { display: grid; gap: 2px; font-weight: 600; }
+.check.pick small { font-weight: 400; color: var(--soft); font-size: var(--f-s); }

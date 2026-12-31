@@ -131,13 +131,14 @@ function NumberingForm({ seq }: { seq: boolean }) {
   const [on, setOn] = useState(seq)
   const { note, busy, save } = useSave()
   return (
-    <Section id="numbering" icon="list" tint="sky" title="رقم الطلب" lead={on ? 'متسلسل آليًا' : 'يُكتب يدويًا'}>
-      <label className="check"><input type="checkbox" checked={on} disabled={busy} onChange={async (e) => {
-        const want = e.target.checked
-        setOn(want)
-        if (!(await save('/api/shop/numbering', { on: want }, want ? 'تم تفعيل التسلسل.' : 'تم إيقاف التسلسل.'))) setOn(!want)
-      }} />تسلسل آلي بعد أول رقم</label>
-      <p className="note">اكتب رقم أول فاتورة، وبعدها يظهر الرقم التالي جاهزًا في «طلب جديد». إن عدّلت الرقم يكمل التسلسل مما كتبت.</p>
+    <Section id="numbering" icon="list" tint="sky" title="رقم الطلب" lead={on ? 'متسلسل' : 'يدوي كل مرة'}>
+      {[{ v: true, t: 'متسلسل', d: 'تكتب رقم أول فاتورة، وبعدها يظهر الرقم التالي جاهزًا. إن عدّلته يكمل مما كتبت.' },
+        { v: false, t: 'يدوي كل مرة', d: 'تكتب رقم الطلب بنفسك مع كل طلب جديد.' }].map((o) => (
+        <label key={o.t} className="check pick"><input type="radio" name="numbering" checked={on === o.v} disabled={busy} onChange={async () => {
+          setOn(o.v)
+          if (!(await save('/api/shop/numbering', { on: o.v }, o.v ? 'تم اختيار المتسلسل.' : 'تم اختيار اليدوي.'))) setOn(!o.v)
+        }} /><span>{o.t}<small>{o.d}</small></span></label>
+      ))}
       {note && <p className="ok" role="status">{note}</p>}
     </Section>
   )
