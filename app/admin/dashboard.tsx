@@ -105,8 +105,8 @@ function Home({ stats, shops, rights }: { stats: Stats; shops: ShopRow[]; rights
   const tiles = [
     { label: 'المنشآت', value: stats.orgs, href: '/admin?tab=shops' },
     { label: 'الفروع', value: stats.branches, href: '/admin?tab=shops' },
-    { label: 'طلبات آخر 24 ساعة', value: stats.today },
-    { label: 'متوسط التجهيز', value: stats.ready_avg == null ? '—' : `${stats.ready_avg} د` },
+    { label: 'طلبات 24 ساعة', value: stats.today },
+    { label: 'متوسط التجهيز', value: stats.ready_avg == null ? '—' : stats.ready_avg, unit: 'دقيقة' },
     ...(rights.members ? [{ label: 'الأعضاء', value: stats.members, href: '/admin?tab=members' }] : []),
     ...(rights.categories ? [{ label: 'الأنشطة', value: stats.categories, href: '/admin?tab=categories' }] : []),
   ]
@@ -114,7 +114,7 @@ function Home({ stats, shops, rights }: { stats: Stats; shops: ShopRow[]; rights
     <>
       <div className="tiles">
         {tiles.map((t) => {
-          const body = <><span className="v">{t.value}</span><span className="l">{t.label}</span></>
+          const body = <><span className="v">{t.value}{'unit' in t && t.value !== '—' && <small>{t.unit}</small>}</span><span className="l">{t.label}</span></>
           return t.href ? <a key={t.label} className="tile" href={t.href}>{body}</a> : <div key={t.label} className="tile">{body}</div>
         })}
       </div>
