@@ -314,3 +314,39 @@ dialog.narrow { width: min(400px, calc(100vw - 24px)); }
 .rows li:last-child { justify-content: flex-start; }
 
 .pager .btn.mute { width: min(420px, 100%); }
+
+/* رسائل التطبيق: بطاقة ثلاثية الأبعاد بشارة أيقونة عائمة. اللون يتبع نوع الرسالة (--m) والحجم يتبع الصنف */
+dialog.msg { --m: #1c5f93; --m-soft: var(--t-sky); --m-deep: #134467; overflow: visible; text-align: center; padding: 44px 22px 20px; width: min(340px, calc(100vw - 40px));
+  border-radius: 24px; background: linear-gradient(180deg, #fff 0%, #fff 55%, color-mix(in srgb, var(--m-soft) 55%, #fff) 100%);
+  box-shadow: 0 1px 0 #fff inset, 0 -3px 0 color-mix(in srgb, var(--m) 14%, #0000) inset, 0 2px 4px rgb(18 49 44 / .1), 0 14px 28px -8px rgb(18 49 44 / .35), 0 40px 70px -30px color-mix(in srgb, var(--m) 70%, #000); }
+dialog.msg.md { width: min(440px, calc(100vw - 32px)); padding: 52px 28px 24px; }
+dialog.msg.tone-danger { --m: #c43327; --m-soft: var(--t-rose); --m-deep: #8f2118; }
+dialog.msg.tone-warn { --m: #c98a00; --m-soft: var(--t-amber); --m-deep: #8a5a00; }
+dialog.msg.tone-success { --m: #0f9a56; --m-soft: var(--t-mint); --m-deep: #0b7a43; }
+dialog.msg::backdrop { background: radial-gradient(circle at 50% 40%, rgb(18 49 44 / .5), rgb(18 49 44 / .72)); backdrop-filter: blur(3px); }
+dialog.msg[open] { animation: msg-in .34s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes msg-in { from { opacity: 0; transform: perspective(700px) rotateX(18deg) translateY(26px) scale(.9); } }
+.msg-badge { position: absolute; top: -30px; inset-inline-start: 50%; translate: 50% 0; width: 64px; height: 64px; border-radius: 22px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--m) 78%, #fff) 0%, var(--m) 55%, var(--m-deep) 100%);
+  box-shadow: 0 2px 0 rgb(255 255 255 / .45) inset, 0 -4px 0 rgb(0 0 0 / .16) inset, 0 6px 0 var(--m-deep), 0 16px 22px -6px color-mix(in srgb, var(--m) 65%, #000); rotate: -6deg; }
+[dir=rtl] .msg-badge { translate: 50% 0; }
+.msg-badge svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .25)); }
+dialog.msg.md .msg-badge { width: 76px; height: 76px; top: -36px; border-radius: 26px; }
+dialog.msg.md .msg-badge svg { width: 36px; height: 36px; }
+dialog.msg h2 { font-size: var(--f-l); font-weight: 650; }
+dialog.msg.md h2 { font-size: var(--f-xl); }
+dialog.msg p { color: var(--soft); font-size: var(--f-s); margin-top: 6px; }
+.msg-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 18px; }
+.msg-actions button { border: 0; min-height: 44px; border-radius: 14px; font-weight: 600; font-size: var(--f-m); transition: transform .08s, box-shadow .08s; }
+.msg-ok { color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--m) 86%, #fff), var(--m)); box-shadow: 0 1px 0 rgb(255 255 255 / .4) inset, 0 4px 0 var(--m-deep), 0 10px 16px -6px color-mix(in srgb, var(--m) 60%, #000); }
+.msg-cancel { color: var(--ink); background: linear-gradient(180deg, #fff, #f1f5f3); box-shadow: 0 0 0 1.5px var(--line) inset, 0 4px 0 #cdd9d3, 0 10px 16px -8px rgb(18 49 44 / .3); }
+.msg-actions button:active { transform: translateY(3px); }
+.msg-ok:active { box-shadow: 0 1px 0 rgb(255 255 255 / .4) inset, 0 1px 0 var(--m-deep); }
+.msg-cancel:active { box-shadow: 0 0 0 1.5px var(--line) inset, 0 1px 0 #cdd9d3; }
+
+/* الرسائل السطرية (خطأ، نجاح، ملاحظة) بنفس النمط مصغّرًا: شريط ملوّن مرتفع قليلًا */
+.error, .ok { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 12px; font-size: var(--f-s); font-weight: 500; text-align: start;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 2px 0 color-mix(in srgb, currentColor 22%, #0000), 0 8px 14px -10px currentColor; }
+.error { background: var(--t-rose); color: #8f2118; }
+.ok { background: var(--t-mint); color: var(--go-deep); }
+.error::before, .ok::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }

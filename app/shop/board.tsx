@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { BoardOrder } from '@/lib/store'
 import { ApiError, api } from '../client'
+import { ask } from '../dialog'
 
 const UNDO_MS = 2500 // مهلة التراجع قبل إرسال التنبيه: قصيرة حتى لا يتأخر على العميل
 const minutes = (s: number) => {
@@ -206,7 +207,8 @@ function Sheet({ o, goal, onClose, act }: {
         {!o.linked && !scan && <button className="btn quiet" onClick={() => setScan(true)}>مسح بطاقة العميل</button>}
         <button className="btn quiet" onClick={() => ref.current?.close()}>إغلاق</button>
         <button className="btn stop" onClick={async () => {
-          if (confirm(`إلغاء الطلب ${o.label}؟`) && (await act({ action: 'cancel' }))) onClose()
+          if ((await ask({ tone: 'danger', title: `إلغاء الطلب ${o.label}؟`, text: 'يختفي الطلب من الشاشة، ويرى العميل أنه أُلغي.', ok: 'إلغاء الطلب', cancel: 'تراجع' }))
+            && (await act({ action: 'cancel' }))) onClose()
         }}>إلغاء الطلب</button>
       </div>
     </dialog>

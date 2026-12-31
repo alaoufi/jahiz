@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { ApiError, api } from '../../client'
+import { ask } from '../../dialog'
 import { Icon } from '../../ui'
 
 /** يقرأ الإحداثيات من رابط خرائط قوقل (@24.7,46.6 أو q=24.7,46.6) أو من نص «24.7, 46.6» */
@@ -219,7 +220,10 @@ function PlaceForm({ name, place, branchOnly, onSaved }: { name: string; place: 
         <button className="btn go" disabled={busy || !coords}
           onClick={() => save({ lat: coords![0], lng: coords![1], welcome }, 'تم حفظ الموقع.')}>حفظ الموقع</button>
         {place.lat != null && (
-          <button className="btn stop" disabled={busy} onClick={() => { setCoords(null); void save({ lat: null, lng: null }, 'تم حذف الموقع.') }}>حذف الموقع</button>
+          <button className="btn stop" disabled={busy} onClick={async () => {
+            if (!(await ask({ tone: 'warn', title: 'حذف موقع المحل؟', text: 'لن تظهر رسالة الترحيب للعملاء القريبين.', ok: 'حذف الموقع', cancel: 'تراجع' }))) return
+            setCoords(null); void save({ lat: null, lng: null }, 'تم حذف الموقع.')
+          }}>حذف الموقع</button>
         )}
         {note && <p className="ok" role="status">{note}</p>}
       </div>

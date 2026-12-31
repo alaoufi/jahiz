@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Admin, ShopRow } from '@/lib/admin'
 import { api } from '../client'
+import { ask } from '../dialog'
 import { AuthShell, Icon } from '../ui'
 
 type Category = { id: string; name: string; ready_text: string | null }
@@ -234,7 +235,7 @@ function Categories({ initial, head }: { initial: Category[]; head: HeadInfo }) 
                   <td data-l="عبارة الجاهزية">{c.ready_text ?? 'طلبك جاهز'}</td>
                   <td className="end">
                     <button className="btn quiet sm" onClick={() => setEdit(c)}>تعديل</button>{' '}
-                    <button className="btn stop sm" onClick={() => { if (confirm(`حذف «${c.name}»؟ المحلات التي اختارته تصبح بلا نشاط.`)) void run({ remove: c.id }) }}>حذف</button>
+                    <button className="btn stop sm" onClick={async () => { if (await ask({ tone: 'danger', title: `حذف نشاط «${c.name}»؟`, text: 'المحلات التي اختارته تصبح بلا نشاط.', ok: 'حذف', cancel: 'تراجع' })) void run({ remove: c.id }) }}>حذف</button>
                   </td>
                 </tr>
               ))}
@@ -286,7 +287,7 @@ function Members({ initial, me, head }: { initial: Admin[]; me: string; head: He
                 <td data-l="الدور"><span className={`pill${a.role === 'supervisor' ? ' bell' : ''}`}>{a.role === 'supervisor' ? 'مشرف' : 'مشغّل'}</span></td>
                 <td className="end">
                   <button className="btn quiet sm" onClick={() => setEdit(a)}>تعديل</button>{' '}
-                  {a.id !== me && <button className="btn stop sm" onClick={() => { if (confirm(`حذف «${a.name}»؟`)) void run({ remove: a.id }) }}>حذف</button>}
+                  {a.id !== me && <button className="btn stop sm" onClick={async () => { if (await ask({ tone: 'danger', title: `حذف العضو «${a.name}»؟`, text: 'لن يستطيع الدخول للإدارة بعد الحذف.', ok: 'حذف', cancel: 'تراجع' })) void run({ remove: a.id }) }}>حذف</button>}
                 </td>
               </tr>
             ))}
