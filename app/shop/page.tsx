@@ -17,7 +17,7 @@ export default async function ShopPage() {
     : sub.state === 'due' ? { stop: false, text: `ينتهي ${sub.plan === 'trial' ? 'اشتراكك التجريبي' : 'اشتراكك'} خلال ${sub.daysLeft} يوم. ${renewText(cfg)}.` } : null
   const next = (await seqOn(shop.id)) ? await suggestInvoice(shop.id) : ''
   return <Board initial={await listBoard(shop)} next={next} subs={cfg.on} notice={notice} shop={{
-    late: shop.late_minutes, goal: shop.stamp_goal, branch: shop.org_id ? shop.branch_name : null, located: shop.lat != null, codeBy: shop.code_by,
+    late: shop.late_minutes, goal: shop.stamp_goal, branch: shop.org_id ? shop.branch_name : null, located: shop.lat != null,
     profile: { id: shop.org, name: shop.name, logo: shop.has_logo ? 1 : 0 },
   }} />
 }

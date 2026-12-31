@@ -217,11 +217,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
             <p>تفعلها مرة واحدة لهذا المحل، وتصلك تنبيهات كل طلباتك القادمة.</p>
           </details>
         )}
-        {o.mine && appleWallet && apple && (
-          <a className="btn quiet" href={`/api/o/${token}/apple`}>أضف البطاقة إلى Apple Wallet</a>
-        )}
         {o.mine && google && !apple && (
-          <a className="btn quiet" href={`/api/o/${token}/google`}>أضف البطاقة إلى محفظة Google</a>
+          <a className="btn quiet" href="/api/me/google">أضف رمزك الثابت إلى محفظة Google</a>
         )}
         {o.mine && o.stamps !== null && <>
           <ul className="stamps" aria-label={`${o.stamps} من ${o.goal} أختام`}>

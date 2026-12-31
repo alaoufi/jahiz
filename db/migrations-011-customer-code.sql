@@ -1,4 +1,4 @@
--- رمز العميل الثابت: رمز واحد لكل جوال يصلح في كل المحلات، ومنشئ الرمز يُختار لكل محل
+-- رمز العميل الثابت: رمز واحد لكل جوال يصلح في كل المحلات، يمسحه الكاشير
 create table if not exists customers (
   device_id text primary key,
   code text not null unique,
@@ -12,4 +12,3 @@ create table if not exists customer_subs (
   auth text not null
 );
 create index if not exists customer_subs_device_idx on customer_subs (device_id);
-alter table shops add column code_by text not null default 'shop' check (code_by in ('shop', 'customer'));

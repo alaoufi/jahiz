@@ -22,8 +22,7 @@ create table if not exists shops (
   thanks text check (thanks is null or length(thanks) between 1 and 120),
   sub_until integer,
   sub_plan text check (sub_plan is null or sub_plan in ('paid', 'free')),
-  loyalty_off integer not null default 0,
-  code_by text not null default 'shop' check (code_by in ('shop', 'customer'))
+  loyalty_off integer not null default 0
 );
 create table if not exists counters (
   shop_id text not null references shops(id) on delete cascade,

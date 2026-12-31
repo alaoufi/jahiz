@@ -52,12 +52,12 @@ export async function removeAdmin(id: string) {
 export type ShopRow = {
   id: string; slug: string; name: string; category: string | null; loyalty: number; has_logo: number
   orders_today: number; last_order: number | null; org_id: string | null; org_name: string | null
-  category_id: string | null; day_start_hour: number; late_minutes: number; code_by: 'shop' | 'customer'
+  category_id: string | null; day_start_hour: number; late_minutes: number
   sub_until: number | null; sub_plan: 'paid' | 'free' | null; orders_month: number
 }
 export const listShops = () => q<ShopRow>(
   `select s.id, s.slug, s.name, c.name as category, m.loyalty, m.logo is not null as has_logo, s.org_id,
-     case when s.org_id is not null then m.name end as org_name, m.category_id, s.day_start_hour, s.late_minutes, s.code_by, s.sub_until, s.sub_plan,
+     case when s.org_id is not null then m.name end as org_name, m.category_id, s.day_start_hour, s.late_minutes, s.sub_until, s.sub_plan,
      (select count(*) from orders o where o.shop_id = s.id and o.created_at > ?2) as orders_month,
      (select count(*) from orders o where o.shop_id = s.id and o.created_at > ?1) as orders_today,
      (select max(created_at) from orders o where o.shop_id = s.id) as last_order

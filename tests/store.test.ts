@@ -201,5 +201,4 @@ test('رمز العميل الثابت: واحد لكل جوال، يصلح في
   expect(await s.linkCustomer(a.id, o3.id, me.code)).toBe(true)
   expect((await q(`select 1 from cards where device_id = 'dev-x'`)).length).toBe(2)
   expect((await s.liveOrders('dev-x')).length).toBe(2)
-  expect((await s.getShop(a.id))!.code_by).toBe('shop')
 })

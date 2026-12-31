@@ -14,7 +14,7 @@ const minutes = (s: number) => {
 }
 
 type Props = {
-  shop: { late: number; goal: number; branch: string | null; located: boolean; codeBy: 'shop' | 'customer'; profile: { id: string; name: string; logo: number } }
+  shop: { late: number; goal: number; branch: string | null; located: boolean; profile: { id: string; name: string; logo: number } }
   initial: BoardOrder[]
   /** الرقم التالي المقترح عند تفعيل التسلسل الآلي، وإلا فارغ */
   next: string
@@ -153,7 +153,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
         </details>
       </div>
       {open && (
-        <Sheet key={open.id} o={open} goal={goal} byCustomer={shop.codeBy === 'customer'} onClose={() => setSheet(null)}
+        <Sheet key={open.id} o={open} goal={goal} onClose={() => setSheet(null)}
           act={(data) => { if (timers.current.has(open.id)) stopSending(open.id); return run(() => act(open.id, data)) }} />
       )}
     </main>
@@ -165,44 +165,43 @@ function Foot({ o, goal, onOpen }: { o: BoardOrder; goal: number; onOpen: () => 
   return (
     <div className="foot">
       <span className={o.linked ? 'on' : ''}>
-        {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'العميل يتابع' : 'لم يُمسح الرمز'}
+        {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'العميل يتابع' : 'لم يُمسح رمز العميل'}
       </span>
-      <button onClick={onOpen} aria-label={o.linked ? `خيارات الطلب ${o.label}` : `رمز الطلب ${o.label}`}>{o.linked ? 'خيارات' : 'الرمز'}</button>
+      <button onClick={onOpen} aria-label={o.linked ? `خيارات الطلب ${o.label}` : `مسح رمز العميل للطلب ${o.label}`}>{o.linked ? 'خيارات' : 'مسح'}</button>
     </div>
   )
 }
 
-function Sheet({ o, goal, byCustomer, onClose, act }: {
-  /** byCustomer: العميل يعرض رمزه الثابت والكاشير يمسحه، فتُفتح الكاميرا مباشرة */
-  o: BoardOrder; goal: number; byCustomer: boolean; onClose: () => void; act: (data: object) => Promise<boolean>
+/** العميل يعرض رمزه الثابت والكاشير يمسحه، فتُفتح الكاميرا مباشرة. العميل الجديد يمسح رمز التسجيل مرة واحدة */
+function Sheet({ o, goal, onClose, act }: {
+  o: BoardOrder; goal: number; onClose: () => void; act: (data: object) => Promise<boolean>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [svg, setSvg] = useState('')
-  const [scan, setScan] = useState(byCustomer && !o.linked)
-  const [showQr, setShowQr] = useState(!byCustomer)
+  const [scan, setScan] = useState(!o.linked)
+  const [showQr, setShowQr] = useState(false)
   const [note, setNote] = useState('')
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => {
-    QRCode.toString(`${location.origin}/o/${o.token}`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
-  }, [o.token])
+    QRCode.toString(`${location.origin}/me`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
+  }, [])
   const linkCard = useCallback(async (card: string) => {
     setScan(false)
     const ok = await act({ action: 'link', card })
     setNote(ok ? 'تم ربط العميل بالطلب ✓' : 'الرمز غير معروف. اطلب من العميل فتح «رمزي» في رِنّ.')
-    // في وضع رمز العميل يعود الكاشير للطلبات فورًا
-    if (ok && byCustomer) setTimeout(() => ref.current?.close(), 900)
-  }, [act, byCustomer])
+    // يعود الكاشير للطلبات فورًا
+    if (ok) setTimeout(() => ref.current?.close(), 900)
+  }, [act])
 
   return (
     <dialog className="narrow" ref={ref} onClose={onClose} onClick={(e) => { if (outside(e)) ref.current?.close() }} aria-label={`الطلب ${o.label}`}>
       <div className="sheet">
         <div className="num" style={{ "--n": Math.max(4, o.label.length) } as React.CSSProperties}>{o.label}</div>
-        {scan ? <>{byCustomer && <p><b>امسح رمز العميل من جواله.</b></p>}<Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /></> : o.linked ? (
+        {scan ? <><p><b>امسح رمز العميل من جواله.</b></p><Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /></> : o.linked ? (
           <p>{o.alerts ? 'مربوط بجوال العميل، والتنبيه مفعّل.' : 'مربوط بجوال العميل. التنبيه يظهر له ما دامت الصفحة مفتوحة، فناده بالرقم أيضًا.'}
             {o.stamps !== null && ` الأختام: ${o.stamps} من ${goal}.`}</p>
         ) : showQr ? (
-          <><p>{byCustomer ? <><b>عميل بلا رمز؟</b> يمسح هذا الرمز بكاميرا جواله، ومن صفحته يحفظ رمزه الثابت للمرات القادمة.</>
-            : <><b>لم يمسح العميل الرمز بعد.</b> اطلب منه مسحه بكاميرا جواله ليصله التنبيه.</>}</p><div className="qr" dangerouslySetInnerHTML={{ __html: svg }} /></>
+          <><p><b>عميل جديد؟</b> يمسح هذا الرمز بكاميرا جواله مرة واحدة ليحصل على رمزه الثابت، ثم امسح رمزه.</p><div className="qr" dangerouslySetInnerHTML={{ __html: svg }} /></>
         ) : <p><b>لم يُربط الطلب بعميل بعد.</b></p>}
         {note && <p role="status"><b>{note}</b></p>}
         {!!o.linked && (o.stamps ?? 0) >= goal && (
@@ -211,8 +210,8 @@ function Sheet({ o, goal, byCustomer, onClose, act }: {
         {o.status === 'ready' && !!o.linked && (
           <button className="btn" onClick={async () => { if (await act({ action: 'remind' })) setNote('تم إرسال التذكير.') }}>تذكير العميل</button>
         )}
-        {!o.linked && !scan && <button className={byCustomer ? 'btn go' : 'btn quiet'} onClick={() => setScan(true)}>{byCustomer ? 'مسح رمز العميل' : 'مسح بطاقة العميل'}</button>}
-        {!o.linked && byCustomer && (scan || !showQr) && <button className="btn quiet" onClick={() => { setScan(false); setShowQr(true) }}>العميل بلا رمز: اعرض رمز الطلب</button>}
+        {!o.linked && !scan && <button className="btn go" onClick={() => setScan(true)}>مسح رمز العميل</button>}
+        {!o.linked && (scan || !showQr) && <button className="btn quiet" onClick={() => { setScan(false); setShowQr(true) }}>عميل جديد بلا رمز</button>}
         <button className="btn quiet" onClick={() => ref.current?.close()}>إخفاء</button>
         <button className="btn stop" onClick={async () => {
           if ((await ask({ tone: 'danger', title: `إلغاء الطلب ${o.label}؟`, text: 'يختفي الطلب من الشاشة، ويرى العميل أنه أُلغي.', ok: 'إلغاء الطلب', cancel: 'تراجع' }))

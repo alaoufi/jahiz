@@ -111,7 +111,7 @@ export async function syncGoogle(cardId: string, notify?: { id: string; title: s
   await q('update cards set google_saved = ?2 where id = ?1', [cardId, res.data?.hasUsers === true ? 1 : 0])
 }
 
-/** بطاقة رمز العميل الثابت: بطاقة واحدة لكل المحلات، تعرض رمزه وحالة آخر طلب له */
+/** بطاقة رمز العميل الثابت: بطاقة واحدة لكل المحلات بشكل لا يتغير، وتنبيه الجاهزية يصل عليها */
 const meClass = () => `${process.env.GOOGLE_WALLET_ISSUER_ID}.rinn-me`
 const meId = (code: string) => `${process.env.GOOGLE_WALLET_ISSUER_ID}.me-${code}`
 async function meObject(deviceId: string, code: string) {
@@ -122,10 +122,12 @@ async function meObject(deviceId: string, code: string) {
     id: meId(code), classId: meClass(), state: 'ACTIVE',
     logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رِنّ RINN') },
     cardTitle: text('رِنّ RINN'),
-    subheader: text(current ? `طلب ${current.label} من ${current.shop_name}` : 'رمزك الثابت في كل المحلات'),
-    header: text(current ? head(current.status, current) : 'اعرضه للكاشير بعد الدفع'),
-    hexBackgroundColor: (current && COLORS[current.status]) ?? '#16302B',
-    textModulesData: [],
+    // وجه البطاقة ثابت كبطاقة الصراف: الاسم والرمز لا يتغيران، والطلب الحالي سطر تفصيلي تحته
+    subheader: text('رمزك الثابت في كل المحلات'),
+    header: text('بطاقة رِنّ'),
+    hexBackgroundColor: '#16302B',
+    textModulesData: current
+      ? [{ id: 'order', header: `طلب ${current.label} من ${current.shop_name}`, body: head(current.status, current) }] : [],
     linksModuleData: { uris: [{ id: 'me', uri: `${appUrl()}/me`, description: 'صفحة رمزي' }] },
     barcode: { type: 'QR_CODE', value: code, alternateText: 'اعرضه للكاشير' },
   }
