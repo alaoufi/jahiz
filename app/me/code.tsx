@@ -85,7 +85,12 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
         <form className="signup" onSubmit={async (e) => {
           e.preventDefault(); setBusy(true); setNote('')
           // التسجيل ضغطة من العميل، فيُطلب إذن التنبيهات معها مباشرة
-          try { setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false); void arm() }
+          try {
+            setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false)
+            await arm()
+            // أندرويد: تُفتح شاشة الإضافة إلى محفظة Google مباشرة، فلا يبقى للعميل إلا ضغطة «إضافة»
+            if (google && !apple) location.assign('/api/me/google')
+          }
           catch (err) { setNote(err instanceof ApiError ? err.message : 'تعذّر التسجيل، حاول مرة أخرى.') }
           setBusy(false)
         }}>
