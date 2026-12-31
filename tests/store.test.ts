@@ -144,3 +144,20 @@ test('الطلب المستلم يخرج من الرئيسية إلى الأرش
   expect((await s.listArchive(id.id, 7)).map((r) => r.status).sort()).toEqual(['cancelled', 'picked_up'])
   expect((await s.listBoard(id)).length).toBe(1)
 })
+
+test('رقم الطلب لا يكون له طلبان قائمان معًا، ويعود متاحًا بعد التسليم', async () => {
+  const d = await make('dup'), e = await make('dup2'), at = Date.now()
+  const tries = await Promise.allSettled(Array.from({ length: 6 }, () => s.createOrder(d, at, 'F-77')))
+  const ok = tries.filter((t) => t.status === 'fulfilled')
+  expect(ok.length).toBe(1)
+  expect(tries.filter((t) => t.status === 'rejected').every((t) => (t as PromiseRejectedResult).reason instanceof s.DuplicateInvoice)).toBe(true)
+  expect(await s.invoiceLive(d.id, 'F-77')).toBe(true)
+  // محل آخر لا يتأثر
+  expect((await s.createOrder(e, at, 'F-77')).label).toBe('F-77')
+  const first = (ok[0] as PromiseFulfilledResult<{ id: string }>).value
+  await s.act(d.id, first.id, 'ready')
+  await expect(s.createOrder(d, at, 'F-77')).rejects.toBeInstanceOf(s.DuplicateInvoice)
+  await s.act(d.id, first.id, 'pickup')
+  expect(await s.invoiceLive(d.id, 'F-77')).toBe(false)
+  expect((await s.createOrder(d, at, 'F-77')).label).toBe('F-77')
+})

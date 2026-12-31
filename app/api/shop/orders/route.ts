@@ -1,5 +1,5 @@
 import { body, fail, sessionShop } from '@/lib/http'
-import { cleanInvoice, createOrder, getShop, listBoard } from '@/lib/store'
+import { cleanInvoice, createOrder, DuplicateInvoice, getShop, invoiceLive, listBoard } from '@/lib/store'
 import { renewText, subOf, subsConfig } from '@/lib/subs'
 
 async function shop() {
@@ -19,6 +19,15 @@ export async function POST(req: Request) {
   const subs = await subsConfig()
   if (subOf(s, subs).state === 'expired') return fail(402, `انتهى اشتراك المحل. ${renewText(subs)}.`)
   const invoice = cleanInvoice((await body(req)).invoice)
-  if (invoice === undefined) return fail(400, 'رقم الفاتورة: حروف وأرقام فقط، حتى 20 خانة.')
-  return Response.json({ order: await createOrder(s, Date.now(), invoice) })
+  if (invoice === undefined) return fail(400, 'رقم الطلب: حروف وأرقام فقط، حتى 20 خانة.')
+  if (!invoice) return fail(400, 'أدخل رقم الطلب.')
+  // الرقم الواحد لا يكون له طلبان قائمان معًا؛ يعود متاحًا بعد التسليم أو الإلغاء
+  const dup = 'هذا الرقم له طلب قائم الآن. سلّمه أو ألغه أولًا.'
+  if (await invoiceLive(s.id, invoice)) return fail(409, dup)
+  try {
+    return Response.json({ order: await createOrder(s, Date.now(), invoice) })
+  } catch (e) {
+    if (e instanceof DuplicateInvoice) return fail(409, dup)
+    throw e
+  }
 }

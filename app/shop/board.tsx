@@ -78,6 +78,7 @@ export default function Board({ shop, initial, subs, notice }: Props) {
     setSending(new Set(timers.current.keys()))
   }
   const create = async () => {
+    if (busy || !invoice.trim()) return
     if (notice?.stop) { await ask({ tone: 'warn', size: 'md', title: 'الخدمة متوقفة', text: notice.text, ok: 'حسنًا', cancel: null }); return }
     setBusy(true)
     let id = ''
@@ -104,17 +105,17 @@ export default function Board({ shop, initial, subs, notice }: Props) {
       {notice && <a className={`subnote${notice.stop ? ' stop' : ''}`} href="/shop/subscription" role="status">{notice.text}</a>}
       <Locate located={shop.located} />
       <form className="compose" onSubmit={(e) => { e.preventDefault(); void create() }}>
-        <button className="new-order" disabled={busy}>
+        <input value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={20} inputMode="text" dir="ltr" required
+          placeholder="ادخل رقم الطلب" aria-label="رقم الطلب" />
+        <button className="new-order" disabled={busy || !invoice.trim()}>
           <span className="plus" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>
           طلب جديد
         </button>
-        <input value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={20} inputMode="text" dir="ltr"
-          placeholder="رقم الفاتورة" title="اختياري: اتركه فارغًا للرقم الآلي" aria-label="رقم الفاتورة، اختياري، اتركه فارغًا للرقم الآلي" />
       </form>
       <div className={`lanes ${density}`}>
         <details className="fold lane tint-amber" open>
           <summary>قيد التحضير <span className="count">{preparing.length}</span></summary>
-          {!preparing.length && <p className="none">لا توجد طلبات. اضغط «طلب جديد» ليظهر الرقم والرمز.</p>}
+          {!preparing.length && <p className="none">لا توجد طلبات. أدخل رقم الطلب ثم اضغط «طلب جديد».</p>}
           <div className="grid">
             {preparing.map((o) => {
               const going = sending.has(o.id)

@@ -560,3 +560,8 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .pager.bye h1 { font-size: var(--f-2xl); }
 .pager.bye p { color: var(--soft); max-width: 30ch; }
 .thanks-badge.static { position: static; translate: none; rotate: -6deg; margin-bottom: 6px; --m: #0f9a56; --m-deep: #0b7a43; }
+
+/* طلب جديد: الرقم أولًا ثم الزر، والزر خامد حتى يُكتب الرقم */
+.compose input { flex: 1 1 150px; }
+.compose .new-order { flex: 0 1 auto; }
+.new-order:disabled { opacity: .45; filter: grayscale(.5); cursor: not-allowed; box-shadow: none; }
