@@ -13,6 +13,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const [armed, setArmed] = useState(false)
   const [note, setNote] = useState('')
   const [receiving, setReceiving] = useState(false)
+  const [closed, setClosed] = useState(false)
   const [apple, setApple] = useState(true)
   const audio = useRef<AudioContext | null>(null)
   const heard = useRef(initial.status === 'ready' ? initial.reminds : -1)
@@ -126,6 +127,57 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     cancelled: 'أُلغي هذا الطلب', expired: 'انتهى هذا الطلب',
   }[o.status]
 
+  // بعد الاستلام: تسلسل واحد واضح. الشكر أولًا، ثم رقم الطلب مختصرًا، ثم التقييم، ثم الأختام، ثم زر الإنهاء
+  if (o.status === 'picked_up') {
+    if (closed) {
+      return (
+        <main className="pager done bye">
+          <span className="thanks-badge static" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+          </span>
+          <h1>شكرًا لك</h1>
+          <p>انتهى طلبك رقم {o.number} من {o.shop}. يمكنك إغلاق هذه الصفحة.</p>
+          <button className="btn quiet" onClick={() => setClosed(false)}>عرض الطلب</button>
+        <footer className="by">
+          <span>مقدم الخدمة <b>رِنّ RINN</b></span>
+          {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}
+        </footer>
+        </main>
+      )
+    }
+    return (
+      <main className="pager done">
+        <p className="who">{o.logo && <img className="brand" src={o.logo} alt="" />}{o.shop}</p>
+        <div className="panel flow">
+          <div className="thanks" role="status">
+            <span className="thanks-badge" aria-hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z" />
+              </svg>
+            </span>
+            <p>{o.thanks}</p>
+            <small className="receipt">طلب رقم <b>{o.number}</b>، تم الاستلام ✓</small>
+          </div>
+          {o.mine && <Rate token={token} rated={o.rated} onDone={setO} />}
+          {o.mine && o.stamps !== null && (
+            <div className="loyal">
+              <ul className="stamps" aria-label={`${o.stamps} من ${o.goal} أختام`}>
+                {Array.from({ length: o.goal }, (_, i) => <li key={i} className={i < o.stamps! ? 'full' : ''} />)}
+              </ul>
+              <p className="hint">{o.stamps >= o.goal ? `اكتملت أختامك 🎉 مكافأتك: ${o.reward}، اطلبها من الكاشير.`
+                : `أختامك ${o.stamps} من ${o.goal}، والمكافأة: ${o.reward}${o.days ? ` (خلال ${o.days} يومًا)` : ''}.`}</p>
+            </div>
+          )}
+          <button className="btn finish" onClick={() => { setClosed(true); window.close() }}>تم</button>
+        </div>
+        <footer className="by">
+          <span>مقدم الخدمة <b>رِنّ RINN</b></span>
+          {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}
+        </footer>
+      </main>
+    )
+  }
+
   return (
     <main className={`pager ${o.status === 'ready' ? 'ready' : live ? '' : 'done'}`}>
       <p className="who">{o.logo && <img className="brand" src={o.logo} alt="" />}{o.shop}</p>
@@ -176,18 +228,6 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
           <p className="hint">{o.stamps >= o.goal ? `اكتملت أختامك 🎉 مكافأتك: ${o.reward}، اطلبها من الكاشير.`
             : `أختامك ${o.stamps} من ${o.goal}، والمكافأة: ${o.reward}${o.days ? ` (خلال ${o.days} يومًا)` : ''}.`}</p>
         </>}
-        {o.status === 'picked_up' && (
-          <div className="thanks" role="status">
-            <span className="thanks-badge" aria-hidden>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z" />
-              </svg>
-            </span>
-            <p>{o.thanks}</p>
-            <small>{o.shop}</small>
-          </div>
-        )}
-        {o.status === 'picked_up' && o.mine && <Rate token={token} rated={o.rated} onDone={setO} />}
         {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}
       </div>
       <footer className="by">

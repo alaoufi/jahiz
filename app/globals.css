@@ -547,3 +547,16 @@ ul.arch .del:hover, ul.arch .del:focus-visible { background: var(--t-rose); colo
 ul.arch .del svg { width: 17px; height: 17px; }
 
 .groups .clear { justify-self: start; background: var(--t-rose); }
+
+/* شاشة ما بعد الاستلام: تسلسل واحد من الأعلى للأسفل */
+.pager .flow { gap: 14px; margin-top: 26px; }
+.pager .flow .thanks { margin-top: 0; }
+.thanks .receipt { display: inline-block; margin-top: 10px; padding: 3px 12px; border-radius: 999px; background: rgb(255 255 255 / .8); color: var(--go-deep); font-size: var(--f-s); }
+.pager .loyal { background: #fff; border-radius: var(--r-l); padding: 14px; display: grid; gap: 8px; box-shadow: var(--shadow); }
+.pager .rated { background: #fff; border-radius: var(--r-l); padding: 12px; box-shadow: var(--shadow); color: var(--ink); }
+.pager .btn.finish { min-height: 50px; font-size: var(--f-l); border-radius: 16px; background: var(--ink); color: #fff; box-shadow: 0 4px 0 #071a17, 0 14px 20px -10px rgb(18 49 44 / .6); transition: transform .08s, box-shadow .08s; }
+.pager .btn.finish:active { transform: translateY(3px); box-shadow: 0 1px 0 #071a17; }
+.pager.bye { justify-content: center; gap: 14px; }
+.pager.bye h1 { font-size: var(--f-2xl); }
+.pager.bye p { color: var(--soft); max-width: 30ch; }
+.thanks-badge.static { position: static; translate: none; rotate: -6deg; margin-bottom: 6px; --m: #0f9a56; --m-deep: #0b7a43; }
