@@ -621,3 +621,6 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .signup input:focus-visible { outline: 0; background: #fff; border-color: var(--go-deep); box-shadow: 0 0 0 3px rgb(31 208 122 / .18); }
 .signup .hint { color: var(--danger, #b42318); opacity: 1; }
 .signup .btn { min-height: 50px; font-size: var(--f-l); }
+
+.pager .warn { font-size: var(--f-s); font-weight: 600; padding: 8px 12px; border-radius: 12px; background: var(--bell); color: var(--ink); }
+.linkish { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }

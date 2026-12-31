@@ -1,10 +1,8 @@
 'use client'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, api } from '../client'
+import { ApiError, api, subscribePush } from '../client'
 
-const key = (b64: string) =>
-  Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; orders: { token: string; label: string; status: string; shop: string }[] }
 
 /** رمز العميل الثابت: يعرضه للكاشير بعد الدفع في أي محل، فيُربط طلبه به ويصله التنبيه */
@@ -49,19 +47,35 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
     return () => link.remove()
   }, [me?.code, me?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const noPush = () => setNote(apple ? 'على الآيفون: أضف هذه الصفحة إلى الشاشة الرئيسية وافتحها من هناك، ثم فعّل التنبيهات.' : 'لم تُفعَّل التنبيهات. اسمح بها لهذا الموقع من إعدادات المتصفح ثم حاول.')
   const arm = async () => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      return setNote(apple ? 'على الآيفون: أضف الصفحة إلى الشاشة الرئيسية أولًا، ثم فعّل التنبيهات منها.' : 'هذا المتصفح لا يدعم التنبيهات. أبقِ صفحة الطلب مفتوحة.')
-    }
     try {
-      if ((await Notification.requestPermission()) !== 'granted') return setNote('لم تسمح بالتنبيهات. اسمح بها من إعدادات المتصفح.')
-      await navigator.serviceWorker.register('/sw.js')
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(vapid) })
-      await api('/api/me/push', sub.toJSON())
+      const sub = await subscribePush(vapid)
+      if (!sub) return noPush()
+      await api('/api/me/push', sub)
       setMe((m) => m && { ...m, pushed: true })
-      setNote('تم. سيصلك تنبيه كل طلب يُربط برمزك.')
+      setNote('تم. سيصلك تنبيه كل طلب يُربط برمزك، حتى والتطبيق مغلق.')
     } catch { setNote('تعذّر تفعيل التنبيهات، حاول مرة أخرى.') }
+  }
+  // الإذن ممنوح من قبل: يُجدَّد الاشتراك بصمت عند كل فتح، فلا يضيع تنبيه بسبب اشتراك قديم أو مفتاح تغيّر
+  const renewed = useRef(false)
+  useEffect(() => {
+    if (!me || renewed.current) return
+    renewed.current = true
+    void subscribePush(vapid, false).then(async (sub) => {
+      if (sub) { await api('/api/me/push', sub); setMe((m) => m && { ...m, pushed: true }) }
+      else if (me.pushed) setMe((m) => m && { ...m, pushed: false })
+    }).catch(() => {})
+  }, [me, vapid])
+  const test = async () => {
+    setNote('جارٍ الإرسال…')
+    try {
+      const { results } = await api<{ results: (number | string)[] }>('/api/me/test', {})
+      if (!results.length) { setMe((m) => m && { ...m, pushed: false }); return setNote('لا يوجد اشتراك تنبيهات على هذا الجوال. اضغط «فعّل التنبيهات».') }
+      if (results.some((r) => r === 201 || r === 200)) return setNote('أُرسل تنبيه الآن. أغلق التطبيق: سيصلك تنبيه ثانٍ خلال 15 ثانية.')
+      setMe((m) => m && { ...m, pushed: false })
+      setNote(`لم يُقبل التنبيه (${results.join('، ')}). اضغط «فعّل التنبيهات» من جديد.`)
+    } catch (e) { setNote(e instanceof ApiError ? e.message : 'تعذّر الإرسال.') }
   }
 
   if (register) {
@@ -70,7 +84,8 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
         <p className="who"><img className="brand" src="/icon-192.png" alt="" />رِنّ RINN</p>
         <form className="signup" onSubmit={async (e) => {
           e.preventDefault(); setBusy(true); setNote('')
-          try { setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false) }
+          // التسجيل ضغطة من العميل، فيُطلب إذن التنبيهات معها مباشرة
+          try { setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false); void arm() }
           catch (err) { setNote(err instanceof ApiError ? err.message : 'تعذّر التسجيل، حاول مرة أخرى.') }
           setBusy(false)
         }}>
@@ -112,7 +127,8 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
         {me && google && !apple && !me.wallet && <a className="btn go" href="/api/me/google">ثبّت البطاقة في محفظة Google</a>}
         {me?.wallet && <p className="hint">بطاقتك في محفظة Google: اعرض رمزها للكاشير.</p>}
         {me && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
-        {me?.pushed && <p className="hint">التنبيهات مفعّلة: يرنّ جوالك عند جاهزية أي طلب.</p>}
+        {me?.pushed && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق. <button className="linkish" onClick={test}>جرّب التنبيه</button></p>}
+        {me && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
         {note && <p className="hint" role="status">{note}</p>}
         <details className="install">
           <summary>احفظ الرمز على الشاشة الرئيسية</summary>

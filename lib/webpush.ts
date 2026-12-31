@@ -14,23 +14,46 @@ export function validEndpoint(value: unknown): value is string {
   } catch { return false }
 }
 
-export async function pushWeb(cardId: string, payload: { title: string; body: string; url: string; tag: string; done?: string }) {
-  // اشتراكات البطاقة نفسها، واشتراكات صاحبها من صفحة «رمزي» (تصلح لكل المحلات)
-  const subs = await q<{ endpoint: string; p256dh: string; auth: string; mine: number }>(
-    `select endpoint, p256dh, auth, 0 as mine from push_subs where card_id = ?1
-     union select endpoint, p256dh, auth, 1 from customer_subs where device_id = (select device_id from cards where id = ?1) limit 8`, [cardId])
-  await Promise.allSettled(subs.map(async (s) => {
+type Payload = { title: string; body: string; url: string; tag: string; done?: string }
+type Sub = { endpoint: string; p256dh: string; auth: string; mine: number }
+/** خدمة التنبيهات تحتفظ بالرسالة يومًا كاملًا: الجوال المغلق أو بلا إنترنت تصله عند عودته */
+const TTL = 24 * 3600
+
+/** يرسل لاشتراك واحد ويرجع رمز خدمة التنبيهات (201 نجاح)، أو نص الخطأ إن لم يصل الطلب أصلًا */
+async function send(s: Sub, payload: Payload): Promise<number | string> {
+  try {
     const r = await generateRequestDetails(
       { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload),
-      { TTL: 3600, urgency: 'high', vapidDetails: { subject: appUrl(), ...vapidKeys() } })
+      { TTL, urgency: 'high', vapidDetails: { subject: appUrl(), ...vapidKeys() } })
     const headers = new Headers(r.headers as Record<string, string>)
     headers.delete('content-length')
     const res = await fetch(r.endpoint, {
       method: 'POST', headers, body: new Uint8Array(r.body as Buffer), signal: AbortSignal.timeout(8000),
     })
-    if (res.status === 404 || res.status === 410) await q(`delete from ${s.mine ? 'customer_subs' : 'push_subs'} where endpoint = ?1`, [s.endpoint])
-    else if (!res.ok) console.error('web push failed', res.status)
-  }))
+    // 404 و410: الاشتراك انتهى. 403: مفتاح الخادم تغيّر بعد الاشتراك. في الحالتين لا فائدة من بقائه
+    if (res.status === 404 || res.status === 410 || res.status === 403) await q(`delete from ${s.mine ? 'customer_subs' : 'push_subs'} where endpoint = ?1`, [s.endpoint])
+    if (!res.ok) console.error('web push failed', res.status)
+    return res.status
+  } catch (e) {
+    console.error('web push error', (e as Error).message)
+    return (e as Error).message || 'error'
+  }
+}
+
+export async function pushWeb(cardId: string, payload: Payload) {
+  // اشتراكات البطاقة نفسها، واشتراكات صاحبها من صفحة «رمزي» (تصلح لكل المحلات)
+  const subs = await q<Sub>(
+    `select endpoint, p256dh, auth, 0 as mine from push_subs where card_id = ?1
+     union select endpoint, p256dh, auth, 1 from customer_subs where device_id = (select device_id from cards where id = ?1) limit 8`, [cardId])
+  return Promise.all(subs.map((s) => send(s, payload)))
+}
+
+/** تنبيه تجريبي لكل اشتراكات هذا الجوال: يرجع نتيجة كل اشتراك ليعرف العميل هل تصله التنبيهات */
+export async function pushDevice(deviceId: string, payload: Payload) {
+  const subs = await q<Sub>(
+    `select endpoint, p256dh, auth, 1 as mine from customer_subs where device_id = ?1
+     union select p.endpoint, p.p256dh, p.auth, 0 from push_subs p join cards c on c.id = p.card_id where c.device_id = ?1 limit 8`, [deviceId])
+  return Promise.all(subs.map((s) => send(s, payload)))
 }
 
 /** مفاتيح اشتراك المتصفح: مفتاح عام 65 بايت وسر 16 بايت */

@@ -13,3 +13,20 @@ export async function api<T = any>(url: string, data?: unknown, keepalive = fals
   if (!res.ok) throw new ApiError(out.error ?? 'حدث خطأ، حاول مرة أخرى.', res.status)
   return out
 }
+
+const b64 = (v: string) => Uint8Array.from(atob(v.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+/** اشتراك تنبيهات المتصفح بمفتاح الخادم الحالي. اشتراك قديم بمفتاح آخر يُستبدل، وإلا يرفض المتصفح الاشتراك الجديد بصمت.
+ *  يرجع null إن كان المتصفح لا يدعم التنبيهات أو لم يُسمح بها. ask=false لا يطلب الإذن (للتجديد الصامت) */
+export async function subscribePush(vapid: string, ask = true) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return null
+  const allowed = Notification.permission === 'granted' || (ask && (await Notification.requestPermission()) === 'granted')
+  if (!allowed) return null
+  await navigator.serviceWorker.register('/sw.js')
+  const reg = await navigator.serviceWorker.ready
+  const want = b64(vapid)
+  let sub = await reg.pushManager.getSubscription()
+  const had = sub?.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null
+  if (sub && (!had || had.length !== want.length || had.some((x, i) => x !== want[i]))) { await sub.unsubscribe(); sub = null }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want })
+  return sub.toJSON()
+}

@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CustomerView } from '@/lib/customer'
-import { ApiError, api } from '../../client'
+import { ApiError, api, subscribePush } from '../../client'
 
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
@@ -107,13 +107,11 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     void audio.current.resume()
     setArmed(true)
     const wake = await navigator.wakeLock?.request('screen').then(() => true, () => false)
-    if (o.mine && 'serviceWorker' in navigator && 'PushManager' in window) {
+    if (o.mine) {
       try {
-        if ((await Notification.requestPermission()) === 'granted') {
-          await navigator.serviceWorker.register('/sw.js')
-          const reg = await navigator.serviceWorker.ready
-          const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(vapid) })
-          await api(`/api/o/${token}/push`, sub.toJSON())
+        const sub = await subscribePush(vapid)
+        if (sub) {
+          await api(`/api/o/${token}/push`, sub)
           return setNote('سيصلك تنبيه عند الجاهزية، حتى لو أغلقت الصفحة.')
         }
       } catch { /* نكمل بالصوت داخل الصفحة */ }
