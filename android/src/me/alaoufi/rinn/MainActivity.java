@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT); // يحترم تعليمات الموقع: الصفحات دائمًا من الخادم
         s.setTextZoom(100); // حجم خط الموقع كما صُمّم، لا حسب تكبير خط الجوال
         CookieManager.getInstance().setAcceptCookie(true);
 
@@ -95,6 +96,16 @@ public class MainActivity extends Activity {
         if (code != FILE || filePick == null) return;
         filePick.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
         filePick = null;
+    }
+
+    // التطبيق يعرض الموقع نفسه، فكل تحديث للموقع يصله تلقائيًا. عند العودة بعد غياب نعيد التحميل لنأخذ أحدث نسخة
+    private long pausedAt;
+    @Override
+    protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 3 * 60 * 1000) web.reload();
     }
 
     @Override
