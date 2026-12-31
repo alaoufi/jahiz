@@ -14,3 +14,6 @@ export function statusText(o: Pick<CustomerOrder, 'label' | 'status' | 'remind_c
     case 'expired': return 'لا يوجد طلب حالي'
   }
 }
+
+/** رسالة اكتمال الطلب: يكتبها المحل، والافتراضية شكر باسمه */
+export const thanksText = (o: { thanks?: string | null; shop_name: string }) => o.thanks ?? `نشكر لكم اختياركم ${o.shop_name}`

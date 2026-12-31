@@ -1,5 +1,5 @@
 import { cardKey } from './auth'
-import { readyText } from './message'
+import { readyText, thanksText } from './message'
 import { q } from './db'
 import { deviceId } from './http'
 import { type CustomerOrder, cardForDevice, getOrder, getRating, liveStamps } from './store'
@@ -27,7 +27,7 @@ export async function customerView(order: CustomerOrder) {
     shop: order.shop_name, goal: order.stamp_goal, logo: order.has_logo ? `/api/logo/${order.org_id}` : null,
     mine: !!card, stamps: card && order.loyalty ? liveStamps(card, order.loyalty_days) : null,
     reward: order.reward ?? 'طلب مجاني', days: order.loyalty_days,
-    readyText: readyText(order),
+    readyText: readyText(order), thanks: thanksText(order),
     pushed: push.length > 0, install: card ? cardKey(card.id) : null,
     rated: rating?.stars ?? null,
   }

@@ -87,3 +87,13 @@ test('عبارة الجاهزية حسب النشاط', async () => {
   await s.setReadyText(cat.id, null)
   expect(statusText((await s.getOrder(o.token))!)).toBe('طلبك جاهز (رقم B3)')
 })
+
+test('رسالة اكتمال الطلب: يكتبها المحل، والافتراضية شكر باسمه', async () => {
+  const { thanksText } = await import('../lib/message')
+  await q(`insert into shops (id, slug, name, password_hash) values ('th', 'th', 'مطعم الريف', 'x')`)
+  const o = await s.createOrder((await s.getShop('th'))!, Date.now())
+  expect(thanksText((await s.getOrder(o.token))!)).toBe('نشكر لكم اختياركم مطعم الريف')
+  await s.setProfile('th', { name: 'مطعم الريف', category: null, thanks: 'بالعافية، ننتظر زيارتكم القادمة' })
+  expect(thanksText((await s.getOrder(o.token))!)).toBe('بالعافية، ننتظر زيارتكم القادمة')
+  expect((await s.getShop('th'))!.thanks).toBe('بالعافية، ننتظر زيارتكم القادمة')
+})

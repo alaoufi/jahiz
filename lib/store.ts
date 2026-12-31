@@ -7,7 +7,7 @@ export type Shop = {
   timezone: string; day_start_hour: number
   lat: number | null; lng: number | null; welcome: string | null
   loyalty: number; reward: string | null; loyalty_days: number | null
-  category_id: string | null; has_logo: number; own_ready: string | null
+  category_id: string | null; has_logo: number; own_ready: string | null; thanks: string | null
   /** org: المنشأة (نفسه إن كان رئيسيًا). org_id: موجود للفروع فقط، وbranch_name اسم الفرع */
   org: string; org_id: string | null; branch_name: string; loyalty_off: number
 }
@@ -18,7 +18,7 @@ export type BoardOrder = {
 }
 export type CustomerOrder = {
   id: string; number: number; label: string; token: string; status: Status; card_id: string | null; remind_count: number
-  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number; ready_text: string | null; org_id: string
+  shop_id: string; shop_name: string; stamp_goal: number; loyalty: number; reward: string | null; loyalty_days: number | null; has_logo: number; ready_text: string | null; org_id: string; thanks: string | null
 }
 export type Card = {
   id: string; shop_id: string; token: string; stamps: number; google_saved: number; stamps_since: number | null
@@ -78,7 +78,7 @@ export async function getShop(id: string) {
   return (await q<Shop>(
     `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, s.loyalty_off, m.stamp_goal, s.late_minutes, s.timezone,
        s.day_start_hour, s.lat, s.lng, s.welcome, m.loyalty, m.reward, m.loyalty_days,
-       m.category_id, m.logo is not null as has_logo, m.ready_text as own_ready
+       m.category_id, m.logo is not null as has_logo, m.ready_text as own_ready, m.thanks
      from shops s join ${BRAND} where s.id = ?1`, [id]))[0] ?? null
 }
 
@@ -194,7 +194,7 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day, o.created_at,
-       m.name as shop_name, m.stamp_goal, m.loyalty * (1 - s.loyalty_off) as loyalty, m.reward, m.loyalty_days, m.logo is not null as has_logo, m.id as org_id,
+       m.name as shop_name, m.stamp_goal, m.loyalty * (1 - s.loyalty_off) as loyalty, m.reward, m.loyalty_days, m.logo is not null as has_logo, m.id as org_id, m.thanks,
        s.timezone, s.day_start_hour,
        coalesce(m.ready_text, (select ready_text from categories where id = m.category_id)) as ready_text
      from orders o join shops s on s.id = o.shop_id join ${BRAND} where ${where}`, [value])
@@ -260,11 +260,11 @@ export function cleanLogo(v: unknown) {
   if (v === null || v === '') return null
   return typeof v === 'string' && v.length <= LOGO_MAX && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : undefined
 }
-export async function setProfile(shopId: string, p: { name: string; category: string | null; logo?: string | null; ready?: string | null }, at = Date.now()) {
+export async function setProfile(shopId: string, p: { name: string; category: string | null; logo?: string | null; ready?: string | null; thanks?: string | null }, at = Date.now()) {
   await batch([
-    [`update shops set name = ?2, category_id = (select id from categories where id = ?3), ready_text = ?4
-      ${p.logo !== undefined ? ', logo = ?5' : ''} where id = ?1`,
-    p.logo !== undefined ? [shopId, p.name, p.category, p.ready ?? null, p.logo] : [shopId, p.name, p.category, p.ready ?? null]],
+    [`update shops set name = ?2, category_id = (select id from categories where id = ?3), ready_text = ?4, thanks = ?5
+      ${p.logo !== undefined ? ', logo = ?6' : ''} where id = ?1`,
+    [shopId, p.name, p.category, p.ready ?? null, p.thanks ?? null, ...(p.logo !== undefined ? [p.logo] : [])]],
     [`update cards set apple_updated = ?2 where shop_id = ?1`, [shopId, at]],
   ])
 }

@@ -13,6 +13,6 @@ export default async function SettingsPage() {
     branches={shop.org_id ? [] : await orgBranches(shop.id)} shop={{
     place: { lat: shop.lat, lng: shop.lng, welcome: shop.welcome },
     loyalty: { on: !!shop.loyalty, goal: shop.stamp_goal, reward: shop.reward ?? 'طلب مجاني', days: shop.loyalty_days },
-    profile: { id: shop.org, name: shop.name, category: shop.category_id, logo: shop.has_logo ? 1 : 0, ready: shop.own_ready },
+    profile: { id: shop.org, name: shop.name, category: shop.category_id, logo: shop.has_logo ? 1 : 0, ready: shop.own_ready, thanks: shop.thanks },
   }} />
 }

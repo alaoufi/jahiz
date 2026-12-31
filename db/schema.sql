@@ -19,6 +19,7 @@ create table if not exists shops (
   category_id text,
   ready_text text check (ready_text is null or length(ready_text) between 1 and 40),
   org_id text references shops(id),
+  thanks text check (thanks is null or length(thanks) between 1 and 120),
   loyalty_off integer not null default 0
 );
 create table if not exists counters (

@@ -12,6 +12,6 @@ export async function POST(req: Request) {
   if (!name) return fail(400, 'اكتب اسم المحل.')
   const logo = 'logo' in data ? cleanLogo(data.logo) : undefined
   if ('logo' in data && logo === undefined) return fail(400, 'الشعار غير مناسب. اختر صورة أصغر.')
-  await setProfile(shop.id, { name, category: str(data.category, 60) || null, logo, ready: str(data.ready, 40) || null })
+  await setProfile(shop.id, { name, category: str(data.category, 60) || null, logo, ready: str(data.ready, 40) || null, thanks: str(data.thanks, 120) || null })
   return Response.json({ ok: true })
 }

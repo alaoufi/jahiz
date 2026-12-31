@@ -352,3 +352,15 @@ dialog.msg p { color: var(--soft); font-size: var(--f-s); margin-top: 6px; }
 .error { background: var(--t-rose); color: #8f2118; }
 .ok { background: var(--t-mint); color: var(--go-deep); }
 .error::before, .ok::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* رسالة اكتمال الطلب من المحل: بطاقة ثلاثية الأبعاد بنمط رسائل التطبيق (أخضر النجاح) */
+.thanks { --m: #0f9a56; --m-deep: #0b7a43; position: relative; margin-top: 30px; padding: 42px 20px 18px; border-radius: 24px; text-align: center; color: var(--ink);
+  background: linear-gradient(180deg, #fff 0%, #fff 50%, var(--t-mint) 100%);
+  box-shadow: 0 1px 0 #fff inset, 0 -3px 0 rgb(15 154 86 / .16) inset, 0 2px 4px rgb(18 49 44 / .08), 0 14px 26px -10px rgb(18 49 44 / .3), 0 34px 60px -30px #0b7a43;
+  animation: msg-in .5s cubic-bezier(.2, 1.3, .4, 1); }
+.thanks-badge { position: absolute; top: -28px; inset-inline-start: 50%; translate: 50% 0; width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; color: #fff; rotate: -6deg;
+  background: linear-gradient(160deg, #4cc98b 0%, var(--m) 55%, var(--m-deep) 100%);
+  box-shadow: 0 2px 0 rgb(255 255 255 / .45) inset, 0 -4px 0 rgb(0 0 0 / .16) inset, 0 6px 0 var(--m-deep), 0 16px 22px -6px #0b7a43; }
+.thanks-badge svg { width: 28px; height: 28px; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .25)); }
+.thanks p { font-size: var(--f-l); font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
+.thanks small { display: block; margin-top: 4px; }

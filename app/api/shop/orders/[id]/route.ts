@@ -20,6 +20,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } else if (!(await act(shopId, id, action as Action))) {
     return fail(409, 'تغيّرت حالة الطلب من جهاز آخر.')
   }
-  after(() => syncCustomer(id, action === 'ready' || action === 'remind'))
+  after(() => syncCustomer(id, action === 'ready' || action === 'remind' || action === 'pickup'))
   return Response.json({ ok: true })
 }

@@ -176,6 +176,17 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
           <p className="hint">{o.stamps >= o.goal ? `اكتملت أختامك 🎉 مكافأتك: ${o.reward}، اطلبها من الكاشير.`
             : `أختامك ${o.stamps} من ${o.goal}، والمكافأة: ${o.reward}${o.days ? ` (خلال ${o.days} يومًا)` : ''}.`}</p>
         </>}
+        {o.status === 'picked_up' && (
+          <div className="thanks" role="status">
+            <span className="thanks-badge" aria-hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z" />
+              </svg>
+            </span>
+            <p>{o.thanks}</p>
+            <small>{o.shop}</small>
+          </div>
+        )}
         {o.status === 'picked_up' && o.mine && <Rate token={token} rated={o.rated} onDone={setO} />}
         {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}
       </div>

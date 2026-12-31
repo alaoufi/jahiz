@@ -17,7 +17,7 @@ export function parseCoords(text: string): [number, number] | null {
 type Place = { lat: number | null; lng: number | null; welcome: string | null }
 type Loyalty = { on: boolean; goal: number; reward: string; days: number | null }
 /** logo: 0 بلا شعار، وإلا رقم يتغير مع كل تحديث */
-type Profile = { id: string; name: string; category: string | null; logo: number; ready: string | null }
+type Profile = { id: string; name: string; category: string | null; logo: number; ready: string | null; thanks: string | null }
 type Branch = { id: string; name: string; main: number; loyalty_off: number }
 export type SettingsProps = {
   shop: { place: Place; loyalty: Loyalty; profile: Profile }
@@ -97,6 +97,7 @@ function ProfileForm({ profile, categories, onSaved }: {
   const [name, setName] = useState(profile.name)
   const [category, setCategory] = useState(profile.category ?? '')
   const [ready, setReady] = useState(profile.ready ?? '')
+  const [thanks, setThanks] = useState(profile.thanks ?? '')
   const [logo, setLogo] = useState<string | null | undefined>(undefined) // undefined: بلا تغيير
   const { note, setNote, busy, save } = useSave()
   const catReady = categories.find((c) => c.id === category)?.ready_text ?? 'طلبك جاهز'
@@ -121,12 +122,14 @@ function ProfileForm({ profile, categories, onSaved }: {
           </select></label>
         <label className="field full">عبارة الجاهزية<small>تظهر للعميل عند جاهزية طلبه. فارغة تعني «{catReady}»</small>
           <input value={ready} maxLength={40} placeholder={catReady} onChange={(e) => setReady(e.target.value)} /></label>
+        <label className="field full">رسالة اكتمال الطلب<small>تصل العميل بعد الاستلام. فارغة تعني «نشكر لكم اختياركم {name || '…'}»</small>
+          <textarea value={thanks} maxLength={120} rows={2} placeholder={`نشكر لكم اختياركم ${name}`} onChange={(e) => setThanks(e.target.value)} /></label>
       </div>
       <div className="actions">
         <button className="btn go" disabled={busy || !name.trim()} onClick={async () => {
-          const data = logo === undefined ? { name, category, ready } : { name, category, ready, logo }
+          const data = logo === undefined ? { name, category, ready, thanks } : { name, category, ready, thanks, logo }
           if (await save('/api/shop/profile', data, 'تم حفظ هوية المحل.')) {
-            onSaved({ ...profile, name: name.trim(), category: category || null, ready: ready.trim() || null,
+            onSaved({ ...profile, name: name.trim(), category: category || null, ready: ready.trim() || null, thanks: thanks.trim() || null,
               logo: logo === undefined ? profile.logo : logo ? Date.now() : 0 })
             setLogo(undefined)
           }
