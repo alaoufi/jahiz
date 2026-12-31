@@ -624,3 +624,15 @@ ul.arch .del svg { width: 17px; height: 17px; }
 
 .pager .warn { font-size: var(--f-s); font-weight: 600; padding: 8px 12px; border-radius: 12px; background: var(--bell); color: var(--ink); }
 .linkish { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+/* رمز التسجيل في رئيسية المحل */
+.reg-card { display: flex; align-items: center; gap: 14px; margin: 14px clamp(12px, 3vw, 28px); padding: 14px; max-width: 560px; background: #fff; border-radius: var(--r-l); box-shadow: var(--shadow); border-inline-start: 6px solid var(--go); }
+@media (min-width: 640px) { .reg-card { margin-inline: auto; } }
+.reg-card .qr { width: 132px; flex: none; }
+.reg-card .qr svg { width: 100%; height: auto; display: block; }
+.reg-card b { font-size: var(--f-l); }
+.reg-card p { font-size: var(--f-s); color: var(--soft); margin-top: 4px; }
+.reg-btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px clamp(12px, 3vw, 28px) 0; padding: 0 16px; min-height: 42px; width: calc(100% - 2 * clamp(12px, 3vw, 28px)); max-width: 560px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 600; }
+@media (min-width: 640px) { .reg-btn { margin-inline: auto; } }
+.reg-btn svg { width: 18px; height: 18px; }
+.sheet .qr.big { width: min(260px, 86%); }

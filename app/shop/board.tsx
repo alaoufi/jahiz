@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 import type { BoardOrder } from '@/lib/store'
 import { ApiError, api } from '../client'
 import { ask } from '../dialog'
-import { outside } from '../ui'
+import { Icon, outside } from '../ui'
 import { ShopTabs, logout } from './nav'
 
 const UNDO_MS = 2500 // مهلة التراجع قبل إرسال التنبيه: قصيرة حتى لا يتأخر على العميل
@@ -27,6 +27,9 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
   const [busy, setBusy] = useState(false)
   const [invoice, setInvoice] = useState(next)
   const [sheet, setSheet] = useState<string | null>(null)
+  const [reg, setReg] = useState(false)
+  const [regSvg, setRegSvg] = useState('')
+  useEffect(() => { void QRCode.toString(`${location.origin}/me`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setRegSvg) }, [])
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   const goal = shop.goal
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
@@ -115,6 +118,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
           طلب جديد
         </button>
       </form>
+      {live > 4 && <button className="reg-btn" onClick={() => setReg(true)}><Icon name="card" />رمز التسجيل</button>}
       <div className={`lanes ${density}`}>
         <details className="fold lane tint-amber" open>
           <summary>قيد التحضير <span className="count">{preparing.length}</span></summary>
@@ -152,6 +156,24 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
           </div>
         </details>
       </div>
+      {/* رمز التسجيل: يظهر في الفراغ ما دامت الطلبات قليلة، وإلا يبقى زره أعلى الصفحة */}
+      {live <= 4 && (
+        <aside className="reg-card">
+          <div className="qr" role="img" aria-label="رمز التسجيل" dangerouslySetInnerHTML={{ __html: regSvg }} />
+          <div><b>رمز التسجيل</b><p>العميل الجديد يمسحه بكاميرا جواله مرة واحدة، فيحصل على رمزه الثابت.</p></div>
+        </aside>
+      )}
+      {reg && (
+        <dialog className="narrow" ref={(d) => { if (d && !d.open) d.showModal() }} onClose={() => setReg(false)}
+          onClick={(e) => { if (outside(e)) (e.currentTarget as HTMLDialogElement).close() }} aria-label="رمز التسجيل">
+          <div className="sheet">
+            <p><b>رمز التسجيل</b></p>
+            <div className="qr big" dangerouslySetInnerHTML={{ __html: regSvg }} />
+            <p>العميل الجديد يمسحه بكاميرا جواله مرة واحدة، ويسجّل برقم جواله فيحصل على رمزه الثابت.</p>
+            <button className="btn quiet" onClick={() => setReg(false)}>إخفاء</button>
+          </div>
+        </dialog>
+      )}
       {open && (
         <Sheet key={open.id} o={open} goal={goal} onClose={() => setSheet(null)}
           act={(data) => { if (timers.current.has(open.id)) stopSending(open.id); return run(() => act(open.id, data)) }} />
@@ -165,7 +187,7 @@ function Foot({ o, goal, onOpen }: { o: BoardOrder; goal: number; onOpen: () => 
   return (
     <div className="foot">
       <span className={o.linked ? 'on' : ''}>
-        {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'العميل يتابع' : 'لم يُمسح رمز العميل'}
+        {reward ? 'له مكافأة' : o.alerts ? 'التنبيه مفعّل' : o.linked ? 'العميل يتابع' : 'لم يُمسح'}
       </span>
       <button onClick={onOpen} aria-label={o.linked ? `خيارات الطلب ${o.label}` : `مسح رمز العميل للطلب ${o.label}`}>{o.linked ? 'خيارات' : 'مسح'}</button>
     </div>
