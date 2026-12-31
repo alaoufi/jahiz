@@ -11,7 +11,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 }
 
 /** أرشيف الطلبات: كل يوم مجموعة تنطوي، وكل طلب بطاقة من سطرين مع زر حذف */
-export default function ArchiveList({ initial }: { initial: Group[] }) {
+export default function ArchiveList({ initial, days, period }: { initial: Group[]; days: number; period: string }) {
   const [groups, setGroups] = useState(initial)
   const [error, setError] = useState('')
   const remove = async (r: Row) => {
@@ -22,9 +22,19 @@ export default function ArchiveList({ initial }: { initial: Group[] }) {
       setGroups((g) => g.map((x) => ({ ...x, rows: x.rows.filter((y) => y.id !== r.id) })).filter((x) => x.rows.length))
     } catch (e) { setError(e instanceof ApiError ? e.message : 'تعذّر الحذف، حاول مرة أخرى.') }
   }
+  const cancelled = groups.reduce((n, g) => n + g.rows.filter((r) => r.status === 'cancelled').length, 0)
+  const clear = async () => {
+    if (!(await ask({ tone: 'danger', size: 'md', title: `حذف ${cancelled} طلب ملغى؟`, text: `تُحذف كل الطلبات الملغاة في فترة «${period}» نهائيًا، ولا يمكن استرجاعها. المُسلَّمة تبقى.`, ok: 'حذف الملغاة', cancel: 'تراجع' }))) return
+    setError('')
+    try {
+      await api('/api/shop/archive', { cancelled: days })
+      setGroups((g) => g.map((x) => ({ ...x, rows: x.rows.filter((y) => y.status !== 'cancelled') })).filter((x) => x.rows.length))
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'تعذّر الحذف، حاول مرة أخرى.') }
+  }
   if (!groups.length) return <p className="empty">لا طلبات منتهية في هذه الفترة.</p>
   return (
     <div className="groups">
+      {cancelled > 0 && <button className="btn stop sm clear" onClick={clear}><Icon name="trash" />حذف كل الملغاة ({cancelled})</button>}
       {error && <p className="error" role="alert">{error}</p>}
       {groups.map((g, i) => (
         <details key={g.day} className="fold" open={i === 0}>

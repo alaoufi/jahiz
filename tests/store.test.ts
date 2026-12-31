@@ -135,4 +135,12 @@ test('الطلب المستلم يخرج من الرئيسية إلى الأرش
   expect(await s.listArchive(id.id, 1)).toEqual([])
   expect((await s.listBoard(id)).length).toBe(1)
   expect(await s.getOrder(o.token)).toBeNull()
+  // حذف كل الملغاة دفعة واحدة: الملغى فقط، وفي الفترة فقط، والحي والمُسلَّم يبقيان
+  const c1 = await s.createOrder(id, Date.now()), c2 = await s.createOrder(id, Date.now()), d1 = await s.createOrder(id, Date.now())
+  const old = await s.createOrder(id, Date.now() - 3 * 864e5)
+  for (const x of [c1, c2, old]) await s.act(id.id, x.id, 'cancel')
+  await s.act(id.id, d1.id, 'ready'); await s.act(id.id, d1.id, 'pickup')
+  expect(await s.deleteCancelled(id.id, 1)).toBe(2)
+  expect((await s.listArchive(id.id, 7)).map((r) => r.status).sort()).toEqual(['cancelled', 'picked_up'])
+  expect((await s.listBoard(id)).length).toBe(1)
 })

@@ -545,3 +545,5 @@ ul.arch .said { grid-column: 1 / -1; font-size: var(--f-xs); color: var(--ink); 
 ul.arch .del { width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--soft); display: grid; place-items: center; transition: background .15s, color .15s; }
 ul.arch .del:hover, ul.arch .del:focus-visible { background: var(--t-rose); color: #8f2118; }
 ul.arch .del svg { width: 17px; height: 17px; }
+
+.groups .clear { justify-self: start; background: var(--t-rose); }

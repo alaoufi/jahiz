@@ -331,3 +331,9 @@ export async function deleteArchived(shopId: string, orderId: string) {
   return (await q(`delete from orders where id = ?1 and shop_id = ?2 and status in ('picked_up', 'cancelled', 'expired') returning id`,
     [orderId, shopId])).length > 0
 }
+
+/** حذف كل الطلبات الملغاة في الفترة المعروضة دفعة واحدة. يرجع عدد المحذوف */
+export async function deleteCancelled(shopId: string, days: number, now = Date.now()) {
+  return (await q(`delete from orders where shop_id = ?1 and status = 'cancelled' and created_at > ?2 returning id`,
+    [shopId, now - days * DAY])).length
+}

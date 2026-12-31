@@ -35,7 +35,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
           {RANGES.map((r) => <a key={r.d} href={`/shop/archive?d=${r.d}`} aria-current={r.d === days ? 'page' : undefined}>{r.label}</a>)}
         </nav>
       </header>
-      <ArchiveList key={days} initial={list} />
+      <ArchiveList key={days} initial={list} days={days} period={RANGES.find((r) => r.d === days)!.label} />
     </ShopShell>
   )
 }
