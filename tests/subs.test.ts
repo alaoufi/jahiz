@@ -56,3 +56,16 @@ test('كل فرع له اشتراكه، والمجاني لا ينتهي، وا�
   expect(st).toMatchObject({ revenue_all: 396, customers: 0 })
   expect(st.days.length).toBe(14)
 })
+
+test('رقم تواصل مقدم الخدمة: تحقق وحفظ وحذف', async () => {
+  const p = await import('../lib/provider')
+  expect(p.cleanPhone(' ٠٥٠ ١٢٣-٤٥٦٧ ')).toBe('0501234567')
+  expect(p.cleanPhone('+966 50 123 4567')).toBe('+966501234567')
+  expect(p.cleanPhone('call me')).toBeNull()
+  expect(p.cleanPhone('')).toBe('')
+  expect(await p.providerPhone()).toBe('')
+  await p.setProviderPhone('0501234567')
+  expect(await p.providerPhone()).toBe('0501234567')
+  await p.setProviderPhone('')
+  expect(await p.providerPhone()).toBe('')
+})

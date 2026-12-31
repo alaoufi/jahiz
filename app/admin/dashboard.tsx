@@ -53,7 +53,7 @@ export function AdminLogin({ first }: { first: boolean }) {
           <input name="password" type="password" dir="ltr" minLength={first ? 8 : undefined} autoComplete={first ? 'new-password' : 'current-password'} required /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn wide" disabled={busy}>{first ? 'إنشاء الحساب والدخول' : 'دخول'}</button>
-        {!first && <p className="alt">لشاشة محلك <a href="/login">ادخل من هنا</a></p>}
+        {!first && <p className="alt">لشاشة محلك <a href="/login">ادخل من هنا</a>، أو اقرأ <a href="/guide">دليل الاستخدام</a></p>}
       </form>
     </AuthShell>
   )
@@ -63,10 +63,10 @@ export type Tab = 'home' | 'shops' | 'stats' | 'subs' | 'categories' | 'members'
 type Stats = { orgs: number; branches: number; today: number; ready_avg: number | null; members: number; categories: number }
 type Rights = { categories: boolean; members: boolean; subs: boolean }
 
-export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform }: {
+export default function Dashboard({ tab, me, rights, stats, shops, categories, members, subs, platform, phone }: {
   tab: Tab; me: Admin & { roleName: string }; rights: Rights
   stats: Stats; shops: ShopRow[]; categories: Category[]; members: Admin[]
-  subs: SubsConfig; platform: Platform | null
+  subs: SubsConfig; platform: Platform | null; phone: string
 }) {
   const nav: { id: Tab; label: string; icon: string; show: boolean; lead: string }[] = [
     { id: 'home', label: 'الرئيسية', icon: 'home', show: true, lead: 'نظرة على المنشآت والطلبات.' },
@@ -91,11 +91,12 @@ export default function Dashboard({ tab, me, rights, stats, shops, categories, m
         </nav>
         <div className="me">
           <span><b>{me.name}</b><small>{me.roleName}</small></span>
+          <a href="/guide#admin">الدليل</a>
           <button onClick={async () => { await api('/api/admin/logout', {}); location.reload() }}>خروج</button>
         </div>
       </aside>
       <main className="pane">
-        {tab === 'home' && <><Head title={here.label} lead={here.lead} /><Home stats={stats} shops={shops} rights={rights} /></>}
+        {tab === 'home' && <><Head title={here.label} lead={here.lead} /><Home stats={stats} shops={shops} rights={rights} phone={phone} /></>}
         {tab === 'shops' && <Shops initial={shops} categories={categories} head={here} />}
         {tab === 'stats' && platform && <><Head title={here.label} lead={here.lead} /><PlatformStats p={platform} shops={shops} subs={subs} /></>}
         {tab === 'subs' && <Subs initialShops={shops} initialConfig={subs} head={here} />}
@@ -110,7 +111,7 @@ function Head({ title, lead, children }: { title: string; lead: string; children
   return <header className="pane-head"><div><h1>{title}</h1><p>{lead}</p></div>{children}</header>
 }
 
-function Home({ stats, shops, rights }: { stats: Stats; shops: ShopRow[]; rights: Rights }) {
+function Home({ stats, shops, rights, phone }: { stats: Stats; shops: ShopRow[]; rights: Rights; phone: string }) {
   const busy = [...shops].filter((s) => s.orders_today > 0).sort((a, b) => b.orders_today - a.orders_today).slice(0, 5)
   const tiles = [
     { label: 'المنشآت', value: stats.orgs, href: '/admin?tab=shops', icon: 'store', tint: 'sky' },
@@ -136,7 +137,31 @@ function Home({ stats, shops, rights }: { stats: Stats; shops: ShopRow[]; rights
           </ol>
         ) : <p className="empty">لا طلبات في آخر 24 ساعة. أضف منشأة من «المحلات» لتبدأ.</p>}
       </section>
+      {rights.subs && <Provider initial={phone} />}
     </>
+  )
+}
+
+/** بيانات مقدم الخدمة التي يراها العميل في شاشة الانتظار والتوديع */
+function Provider({ initial }: { initial: string }) {
+  const [phone, setPhone] = useState(initial)
+  const [saved, setSaved] = useState('')
+  const { error, busy, run } = useAction<{ phone: string }>('/api/admin/provider', (r) => setPhone(r.phone))
+  return (
+    <details className="fold tint-teal">
+      <summary><span className="chip"><Icon name="users" /></span><span className="tt">مقدم الخدمة
+        <small>{phone ? `رِنّ RINN، لطلب الخدمة تواصل ${phone}` : 'رِنّ RINN، بلا رقم تواصل'}</small></span></summary>
+      <form className="in" onSubmit={(e) => { e.preventDefault(); setSaved(''); void run(form(e), () => setSaved('تم الحفظ.')) }}>
+        <p className="note">يظهر للعميل أسفل صفحة طلبه، في الانتظار وبعد الاستلام: «مقدم الخدمة رِنّ RINN، لطلب الخدمة تواصل» ثم هذا الرقم.</p>
+        <label className="field">رقم الجوال لطلب الخدمة<small>اتركه فارغًا لإخفائه</small>
+          <input name="phone" type="tel" inputMode="tel" dir="ltr" maxLength={24} defaultValue={phone} placeholder="05xxxxxxxx" /></label>
+        <div className="actions">
+          <button className="btn go" disabled={busy}>حفظ الرقم</button>
+          {saved && <p className="ok" role="status">{saved}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+      </form>
+    </details>
   )
 }
 

@@ -1,5 +1,6 @@
 import { ROLE_NAMES, adminCount, adminStats, can, currentAdmin, listAdmins, listShops } from '@/lib/admin'
 import { listCategories } from '@/lib/store'
+import { providerPhone } from '@/lib/provider'
 import { platformStats, subsConfig } from '@/lib/subs'
 import Dashboard, { AdminLogin, type Tab } from './dashboard'
 
@@ -15,5 +16,5 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return <Dashboard tab={show} me={{ ...me, roleName: ROLE_NAMES[me.role] }} rights={rights}
     stats={await adminStats()} shops={await listShops()} categories={await listCategories()}
     members={rights.members ? await listAdmins() : []} subs={await subsConfig()}
-    platform={show === 'stats' ? await platformStats() : null} />
+    platform={show === 'stats' ? await platformStats() : null} phone={await providerPhone()} />
 }

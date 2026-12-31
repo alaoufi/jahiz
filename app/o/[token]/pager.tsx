@@ -6,8 +6,8 @@ import { ApiError, api } from '../../client'
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 
-type Props = { token: string; initial: CustomerView; google: boolean; appleWallet: boolean; vapid: string }
-export default function Pager({ token, initial, google, appleWallet, vapid }: Props) {
+type Props = { token: string; initial: CustomerView; google: boolean; appleWallet: boolean; vapid: string; phone: string }
+export default function Pager({ token, initial, google, appleWallet, vapid, phone }: Props) {
   const [o, setO] = useState(initial)
   const [offline, setOffline] = useState(false)
   const [armed, setArmed] = useState(false)
@@ -190,6 +190,10 @@ export default function Pager({ token, initial, google, appleWallet, vapid }: Pr
         {o.status === 'picked_up' && o.mine && <Rate token={token} rated={o.rated} onDone={setO} />}
         {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}
       </div>
+      <footer className="by">
+        <span>مقدم الخدمة <b>رِنّ RINN</b></span>
+        {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}
+      </footer>
     </main>
   )
 }

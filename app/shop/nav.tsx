@@ -38,7 +38,7 @@ export function ShopShell({ current, name, logo, sub, subs, children }: {
             <a key={t.id} href={t.href} aria-current={current === t.id ? 'page' : undefined}><Icon name={t.icon} />{t.label}</a>
           ))}
         </nav>
-        <div className="me"><span><small>رِنّ RINN</small></span><button onClick={logout}>خروج</button></div>
+        <div className="me"><span><small>رِنّ RINN</small></span><a href="/guide#shop">الدليل</a><button onClick={logout}>خروج</button></div>
       </aside>
       <main className="pane">{children}</main>
     </div>

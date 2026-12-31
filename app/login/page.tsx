@@ -23,7 +23,7 @@ export default function Login() {
         <label className="field">كلمة المرور<input name="password" type="password" dir="ltr" autoComplete="current-password" required /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn wide" disabled={busy}>دخول</button>
-        <p className="alt">للإدارة العامة <a href="/admin">ادخل من هنا</a></p>
+        <p className="alt">للإدارة العامة <a href="/admin">ادخل من هنا</a>، أو اقرأ <a href="/guide">دليل الاستخدام</a></p>
       </form>
     </AuthShell>
   )

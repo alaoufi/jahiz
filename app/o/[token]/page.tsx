@@ -3,6 +3,7 @@ import { appleEnabled } from '@/lib/apple-wallet'
 import { customerView } from '@/lib/customer'
 import { googleEnabled } from '@/lib/env'
 import { vapidKeys } from '@/lib/keys'
+import { providerPhone } from '@/lib/provider'
 import { getOrder } from '@/lib/store'
 import Pager from './pager'
 
@@ -12,5 +13,5 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   const order = await getOrder(token)
   if (!order) notFound()
   return <Pager token={token} initial={await customerView(order)}
-    google={googleEnabled()} appleWallet={appleEnabled()} vapid={vapidKeys().publicKey} />
+    google={googleEnabled()} appleWallet={appleEnabled()} vapid={vapidKeys().publicKey} phone={await providerPhone()} />
 }
