@@ -43,3 +43,11 @@ npm install
 ADMIN_KEY=local-admin-key-123 npm run dev   # قاعدة SQLite محلية في .data
 npm test && npm run typecheck
 ```
+
+## تطبيق أندرويد
+
+`android/` غلاف WebView للموقع، ويُبنى دون Gradle بنسختين: «رِنّ المحل» (يفتح `/shop`) و«رِنّ الإدارة» (يفتح `/admin`):
+
+`ANDROID_HOME=<sdk> KEYPASS=<كلمة مرور المفتاح> BASE_URL=https://… android/build.sh`
+
+الناتج في `android/build/`. مفتاح التوقيع يُنشأ أول مرة في `~/.rinn-android/release.jks` ولا يدخل المستودع؛ تحديث تطبيق مثبّت يحتاج المفتاح نفسه. عند تغيير عنوان الموقع يُعاد البناء بـ`BASE_URL` الجديد.

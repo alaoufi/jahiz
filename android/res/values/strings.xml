@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">APP_NAME</string>
+    <string name="start_url">START_URL</string>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#12312C</item>
+        <item name="android:navigationBarColor">#12312C</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
