@@ -572,3 +572,15 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .check.pick input { margin-top: 3px; }
 .check.pick span { display: grid; gap: 2px; font-weight: 600; }
 .check.pick small { font-weight: 400; color: var(--soft); font-size: var(--f-s); }
+
+/* صفحة رمز العميل الثابت */
+.pager.me .stub-wrap { margin-block: 6px; }
+.myqr { width: min(230px, 62vw); aspect-ratio: 1; margin-top: 8px; }
+.myqr svg { width: 100%; height: 100%; display: block; }
+.pager.me .state h1 { font-size: var(--f-l); }
+.pager .live { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgb(255 255 255 / .12); color: inherit; text-decoration: none; text-align: start; }
+.pager .live.ready { background: var(--go); color: var(--ink); }
+.pager .live span { font-size: var(--f-s); opacity: .9; }
+.pager .mycode { font-size: var(--f-s); color: inherit; opacity: .85; text-underline-offset: 4px; }
+/* الكاشير يمسح رمز العميل */
+.sheet .or { font-size: var(--f-s); color: var(--soft); }

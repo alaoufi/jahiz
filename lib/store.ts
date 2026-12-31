@@ -10,6 +10,8 @@ export type Shop = {
   category_id: string | null; has_logo: number; own_ready: string | null; thanks: string | null
   /** org: المنشأة (نفسه إن كان رئيسيًا). org_id: موجود للفروع فقط، وbranch_name اسم الفرع */
   org: string; org_id: string | null; branch_name: string; loyalty_off: number
+  /** منشئ الرمز: المحل يعرض رمزًا لكل طلب، أو العميل يعرض رمزه الثابت فيمسحه الكاشير */
+  code_by: 'shop' | 'customer'
   /** اشتراك هذا المحل أو الفرع نفسه (لا يُورث من المنشأة) */
   sub_until: number | null; sub_plan: 'paid' | 'free' | null
 }
@@ -78,7 +80,7 @@ const brand = (col: string) => `(select m.${col} from shops s join ${BRAND} wher
 
 export async function getShop(id: string) {
   return (await q<Shop>(
-    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, s.loyalty_off, s.sub_until, s.sub_plan, m.stamp_goal, s.late_minutes, s.timezone,
+    `select s.id, s.slug, m.name, s.name as branch_name, s.org_id, m.id as org, s.loyalty_off, s.code_by, s.sub_until, s.sub_plan, m.stamp_goal, s.late_minutes, s.timezone,
        s.day_start_hour, s.lat, s.lng, s.welcome, m.loyalty, m.reward, m.loyalty_days,
        m.category_id, m.logo is not null as has_logo, m.ready_text as own_ready, m.thanks
      from shops s join ${BRAND} where s.id = ?1`, [id]))[0] ?? null
@@ -201,6 +203,36 @@ export async function linkCard(shopId: string, orderId: string, cardToken: strin
     [orderId, shopId, cardToken])).length > 0
 }
 
+/** رمز العميل الثابت: واحد لكل جوال ويصلح في كل المحلات. يُنشأ عند أول فتح لصفحة «رمزي» */
+export async function customerFor(deviceId: string, at = Date.now()) {
+  const [, rows] = await batch([
+    ['insert into customers (device_id, code, created_at) values (?1, ?2, ?3) on conflict (device_id) do nothing', [deviceId, newToken(), at]],
+    ['select device_id, code, google_saved from customers where device_id = ?1', [deviceId]],
+  ])
+  return rows[0] as { device_id: string; code: string; google_saved: number }
+}
+
+/** الكاشير يمسح رمز العميل الثابت: تُنشأ بطاقته في هذه المنشأة إن لم تكن، ويُربط الطلب بها */
+export async function linkCustomer(shopId: string, orderId: string, code: string) {
+  const [who] = await q<{ device_id: string; org: string }>(
+    `select c.device_id, coalesce(s.org_id, s.id) as org from customers c, shops s where c.code = ?1 and s.id = ?2`, [code, shopId])
+  if (!who) return false
+  const [, rows] = await batch([
+    ['insert into cards (id, shop_id, device_id, token) values (?1, ?2, ?3, ?4) on conflict (shop_id, device_id) do nothing',
+      [crypto.randomUUID(), who.org, who.device_id, newToken()]],
+    [`update orders set card_id = (select id from cards where shop_id = ?3 and device_id = ?4)
+      where id = ?1 and shop_id = ?2 and status in ('preparing', 'ready') returning id`, [orderId, shopId, who.org, who.device_id]],
+  ])
+  return rows.length > 0
+}
+
+/** طلبات هذا الجوال القائمة في كل المحلات، الأحدث أولًا */
+export const liveOrders = (deviceId: string) => q<{ token: string; label: string; status: string; shop: string }>(
+  `select o.token, cast(coalesce(o.invoice, o.number) as text) as label, o.status, m.name as shop
+   from orders o join cards c on c.id = o.card_id join shops s on s.id = o.shop_id join ${BRAND}
+   where c.device_id = ?1 and o.status in ('preparing', 'ready') and o.created_at > ?2 order by o.created_at desc limit 5`,
+  [deviceId, Date.now() - 24 * 3600_000])
+
 async function customerOrder(where: string, value: string): Promise<CustomerOrder | null> {
   const [row] = await q(
     `select o.id, o.number, cast(coalesce(o.invoice, o.number) as text) as label, o.token, o.card_id, o.remind_count, o.shop_id, o.status, o.business_day, o.created_at,
@@ -218,6 +250,10 @@ export const getOrder = (token: string) => customerOrder('o.token = ?1', token)
 export const getOrderById = (id: string) => customerOrder('o.id = ?1', id)
 export const latestOrder = (cardId: string) =>
   customerOrder('o.card_id = ?1 order by o.created_at desc limit 1', cardId)
+
+/** آخر طلب لهذا الجوال في أي محل: يظهر على بطاقة رمزه الثابت في المحفظة */
+export const latestForDevice = (deviceId: string) =>
+  customerOrder('o.card_id in (select id from cards where device_id = ?1) order by o.created_at desc limit 1', deviceId)
 
 const CARD = 'id, shop_id, token, stamps, google_saved, stamps_since'
 

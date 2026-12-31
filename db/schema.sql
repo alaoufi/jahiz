@@ -22,7 +22,8 @@ create table if not exists shops (
   thanks text check (thanks is null or length(thanks) between 1 and 120),
   sub_until integer,
   sub_plan text check (sub_plan is null or sub_plan in ('paid', 'free')),
-  loyalty_off integer not null default 0
+  loyalty_off integer not null default 0,
+  code_by text not null default 'shop' check (code_by in ('shop', 'customer'))
 );
 create table if not exists counters (
   shop_id text not null references shops(id) on delete cascade,
@@ -110,3 +111,16 @@ create table if not exists sub_payments (
   at integer not null
 );
 create index if not exists sub_payments_shop_idx on sub_payments (shop_id, at);
+create table if not exists customers (
+  device_id text primary key,
+  code text not null unique,
+  google_saved integer not null default 0,
+  created_at integer not null
+);
+create table if not exists customer_subs (
+  endpoint text primary key,
+  device_id text not null references customers(device_id) on delete cascade,
+  p256dh text not null,
+  auth text not null
+);
+create index if not exists customer_subs_device_idx on customer_subs (device_id);

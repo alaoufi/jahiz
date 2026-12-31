@@ -15,8 +15,10 @@ export function validEndpoint(value: unknown): value is string {
 }
 
 export async function pushWeb(cardId: string, payload: { title: string; body: string; url: string; tag: string; done?: string }) {
-  const subs = await q<{ endpoint: string; p256dh: string; auth: string }>(
-    'select endpoint, p256dh, auth from push_subs where card_id = ?1 limit 5', [cardId])
+  // اشتراكات البطاقة نفسها، واشتراكات صاحبها من صفحة «رمزي» (تصلح لكل المحلات)
+  const subs = await q<{ endpoint: string; p256dh: string; auth: string; mine: number }>(
+    `select endpoint, p256dh, auth, 0 as mine from push_subs where card_id = ?1
+     union select endpoint, p256dh, auth, 1 from customer_subs where device_id = (select device_id from cards where id = ?1) limit 8`, [cardId])
   await Promise.allSettled(subs.map(async (s) => {
     const r = await generateRequestDetails(
       { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload),
@@ -26,7 +28,7 @@ export async function pushWeb(cardId: string, payload: { title: string; body: st
     const res = await fetch(r.endpoint, {
       method: 'POST', headers, body: new Uint8Array(r.body as Buffer), signal: AbortSignal.timeout(8000),
     })
-    if (res.status === 404 || res.status === 410) await q('delete from push_subs where endpoint = ?1', [s.endpoint])
+    if (res.status === 404 || res.status === 410) await q(`delete from ${s.mine ? 'customer_subs' : 'push_subs'} where endpoint = ?1`, [s.endpoint])
     else if (!res.ok) console.error('web push failed', res.status)
   }))
 }

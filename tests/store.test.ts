@@ -181,3 +181,25 @@ test('التسلسل الآلي: التالي بعد آخر رقم أُدخل، 
   await n.setSeq(d.id, false)
   expect(await n.seqOn(d.id)).toBe(false)
 })
+
+test('رمز العميل الثابت: واحد لكل جوال، يصلح في كل المحلات، وبطاقة لكل منشأة', async () => {
+  const a = await make('cc1'), b = await make('cc2'), at = Date.now()
+  const me = await s.customerFor('dev-x', at)
+  expect((await s.customerFor('dev-x', at + 5)).code).toBe(me.code) // ثابت لا يتغير
+  expect((await s.customerFor('dev-y', at)).code).not.toBe(me.code)
+  const o1 = await s.createOrder(a, at, 'C-1'), o2 = await s.createOrder(b, at, 'C-1')
+  expect(await s.linkCustomer(a.id, o1.id, 'no-such-code')).toBe(false)
+  expect(await s.linkCustomer(a.id, o2.id, me.code)).toBe(false) // طلب محل آخر
+  expect(await s.linkCustomer(a.id, o1.id, me.code)).toBe(true)
+  expect(await s.linkCustomer(b.id, o2.id, me.code)).toBe(true)
+  const cards = await q<{ shop_id: string }>(`select shop_id from cards where device_id = 'dev-x' order by shop_id`)
+  expect(cards.map((c) => c.shop_id)).toEqual([a.id, b.id].sort())
+  expect((await s.liveOrders('dev-x')).map((o) => o.shop).sort()).toEqual(['cc1', 'cc2'])
+  // مسح ثانٍ في المحل نفسه يستخدم البطاقة نفسها
+  await s.act(a.id, o1.id, 'ready'); await s.act(a.id, o1.id, 'pickup')
+  const o3 = await s.createOrder(a, at + 9, 'C-2')
+  expect(await s.linkCustomer(a.id, o3.id, me.code)).toBe(true)
+  expect((await q(`select 1 from cards where device_id = 'dev-x'`)).length).toBe(2)
+  expect((await s.liveOrders('dev-x')).length).toBe(2)
+  expect((await s.getShop(a.id))!.code_by).toBe('shop')
+})

@@ -138,7 +138,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
           <h1>شكرًا لك</h1>
           <p>انتهى طلبك رقم {o.number} من {o.shop}. يمكنك إغلاق هذه الصفحة.</p>
           <button className="btn quiet" onClick={() => setClosed(false)}>عرض الطلب</button>
-        <footer className="by">
+        {o.mine && <a className="mycode" href="/me">رمزي الثابت لكل المحلات</a>}
+      <footer className="by">
           <span>مقدم الخدمة <b>رِنّ RINN</b></span>
           {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}
         </footer>
@@ -170,7 +171,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
           )}
           <button className="btn finish" onClick={() => { setClosed(true); window.close() }}>تم</button>
         </div>
-        <footer className="by">
+        {o.mine && <a className="mycode" href="/me">رمزي الثابت لكل المحلات</a>}
+      <footer className="by">
           <span>مقدم الخدمة <b>رِنّ RINN</b></span>
           {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}
         </footer>
@@ -230,6 +232,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
         </>}
         {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}
       </div>
+      {o.mine && <a className="mycode" href="/me">رمزي الثابت لكل المحلات</a>}
       <footer className="by">
         <span>مقدم الخدمة <b>رِنّ RINN</b></span>
         {phone && <a href={`tel:${phone}`}>لطلب الخدمة تواصل <bdi dir="ltr">{phone}</bdi></a>}

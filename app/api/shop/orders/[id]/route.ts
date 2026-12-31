@@ -1,7 +1,7 @@
 import { after } from 'next/server'
 import { body, fail, isUuid, sessionShop, str } from '@/lib/http'
 import { syncCustomer } from '@/lib/notify'
-import { type Action, act, linkCard } from '@/lib/store'
+import { type Action, act, linkCard, linkCustomer } from '@/lib/store'
 
 const ACTIONS: Action[] = ['ready', 'remind', 'pickup', 'cancel', 'redeem']
 
@@ -14,7 +14,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!isUuid(id)) return fail(404, 'الطلب غير موجود.')
 
   if (action === 'link') {
-    if (!(await linkCard(shopId, id, str(data.card)))) return fail(404, 'هذه البطاقة ليست من بطاقات المحل.')
+    // بطاقة المحل من المحفظة، أو رمز العميل الثابت الذي يصلح في كل المحلات
+    const code = str(data.card, 200)
+    if (!(await linkCard(shopId, id, code)) && !(await linkCustomer(shopId, id, code))) return fail(404, 'الرمز غير معروف. اطلب من العميل فتح «رمزي» في رِنّ.')
   } else if (!ACTIONS.includes(action as Action)) {
     return fail(400, 'إجراء غير معروف.')
   } else if (!(await act(shopId, id, action as Action))) {

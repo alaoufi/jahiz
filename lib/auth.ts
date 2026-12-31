@@ -20,6 +20,12 @@ export const sign = (purpose: string, value: string) =>
   createHmac('sha256', sessionSecret()).update(`${purpose}:${value}`).digest('base64url')
 
 /** ينقل بطاقة العميل من سفاري إلى أيقونة الشاشة الرئيسية، لأن آيفون يفصل ملفات الارتباط بينهما */
+/** مفتاح موقّع لهوية الجوال: ينقل رمز العميل إلى أيقونة الشاشة الرئيسية (تخزينها منفصل عن المتصفح) */
+export const deviceKey = (deviceId: string) => `${deviceId}.${sign('device', deviceId)}`
+export function readDeviceKey(value: string) {
+  const [id, mac] = value.split('.')
+  return id && mac && safeEqual(mac, sign('device', id)) ? id : null
+}
 export const cardKey = (cardId: string) => `${cardId}.${sign('card', cardId)}`
 export function readCardKey(value: string) {
   const [id, mac] = value.split('.')

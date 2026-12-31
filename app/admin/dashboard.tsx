@@ -236,6 +236,11 @@ function Shops({ initial, categories, head }: { initial: ShopRow[]; categories: 
               <input name="dayStart" type="number" min={0} max={23} defaultValue={current?.day_start_hour ?? 5} required /></label>
             <label className="field">التأخير بعد<small>دقائق حتى يُلوَّن الطلب متأخرًا</small>
               <input name="late" type="number" min={1} max={600} defaultValue={current?.late_minutes ?? 15} required /></label>
+            <label className="field full">منشئ الرمز<small>المحل يعرض رمزًا لكل طلب، أو العميل يعرض رمزه الثابت فيمسحه الكاشير</small>
+              <select name="codeBy" defaultValue={current?.code_by ?? 'shop'}>
+                <option value="shop">المحل: رمز لكل طلب يمسحه العميل</option>
+                <option value="customer">العميل: رمزه الثابت يمسحه الكاشير</option>
+              </select></label>
             {error && <p className="error" role="alert">{error}</p>}
             <div className="actions full">
               <button className="btn go" disabled={busy}>حفظ</button>

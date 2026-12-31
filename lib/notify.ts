@@ -14,12 +14,18 @@ export async function syncCustomer(orderId: string, alert: boolean) {
   const title = done ? thanksText(order) : statusText(order)
   const body = done ? `${order.shop_name}: تم استلام طلبك. يسعدنا تقييمك.` : `تفضل بالاستلام من ${order.shop_name}`
   const url = `${appUrl()}/o/${token}`
+  const [me] = await q<{ device_id: string; code: string }>(
+    `select cu.device_id, cu.code from cards c join customers cu on cu.device_id = c.device_id where c.id = ?1 and cu.google_saved = 1`, [order.card_id])
   const results = await Promise.allSettled([
     alert ? pushWeb(order.card_id, done ? { title, body, url, tag: orderId } : { title, body, url, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : null,
     import('./apple-wallet').then(({ appleEnabled, syncApple }) => (appleEnabled() ? syncApple(order.card_id!) : null)),
     googleEnabled()
       ? import('./google-wallet').then(({ syncGoogle }) =>
         syncGoogle(order.card_id!, alert && !done ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
+      : null,    // بطاقة رمز العميل الثابت (إن حفظها في محفظته) تعرض الطلب نفسه ويصلها التنبيه
+    googleEnabled() && me
+      ? import('./google-wallet').then(({ syncGoogleMe }) =>
+        syncGoogleMe(me.device_id, me.code, alert && !done ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
       : null,
   ])
   for (const r of results) if (r.status === 'rejected') console.error('notify channel failed', r.reason?.message)

@@ -110,3 +110,44 @@ export async function syncGoogle(cardId: string, notify?: { id: string; title: s
   }
   await q('update cards set google_saved = ?2 where id = ?1', [cardId, res.data?.hasUsers === true ? 1 : 0])
 }
+
+/** بطاقة رمز العميل الثابت: بطاقة واحدة لكل المحلات، تعرض رمزه وحالة آخر طلب له */
+const meClass = () => `${process.env.GOOGLE_WALLET_ISSUER_ID}.rinn-me`
+const meId = (code: string) => `${process.env.GOOGLE_WALLET_ISSUER_ID}.me-${code}`
+async function meObject(deviceId: string, code: string) {
+  const { latestForDevice } = await import('./store')
+  const order = await latestForDevice(deviceId)
+  const current = order && (order.status === 'preparing' || order.status === 'ready') ? order : null
+  return {
+    id: meId(code), classId: meClass(), state: 'ACTIVE',
+    logo: { sourceUri: { uri: `${appUrl()}/icon-192.png` }, contentDescription: text('رِنّ RINN') },
+    cardTitle: text('رِنّ RINN'),
+    subheader: text(current ? `طلب ${current.label} من ${current.shop_name}` : 'رمزك الثابت في كل المحلات'),
+    header: text(current ? head(current.status, current) : 'اعرضه للكاشير بعد الدفع'),
+    hexBackgroundColor: (current && COLORS[current.status]) ?? '#16302B',
+    textModulesData: [],
+    linksModuleData: { uris: [{ id: 'me', uri: `${appUrl()}/me`, description: 'صفحة رمزي' }] },
+    barcode: { type: 'QR_CODE', value: code, alternateText: 'اعرضه للكاشير' },
+  }
+}
+export async function googleMeSaveUrl(deviceId: string, code: string) {
+  const object = await meObject(deviceId, code)
+  await ensureClass(object.classId)
+  const inserted = await call('POST', 'genericObject', object)
+  if (inserted.status === 409) await call('PATCH', `genericObject/${object.id}`, object)
+  return `https://pay.google.com/gp/v/save/${signJwt({
+    aud: 'google', typ: 'savetowallet', origins: [appUrl()],
+    payload: { genericObjects: [{ id: object.id, classId: object.classId }] },
+  })}`
+}
+export async function syncGoogleMe(deviceId: string, code: string, notify?: { id: string; title: string; body: string }) {
+  const object = await meObject(deviceId, code)
+  const res = await call('PATCH', `genericObject/${object.id}`, object)
+  if (res.status === 404) return
+  if (notify) {
+    await call('POST', `genericObject/${object.id}/addMessage`, {
+      message: { id: notify.id, header: notify.title, body: notify.body, messageType: 'TEXT_AND_NOTIFY' },
+    })
+  }
+  await q('update customers set google_saved = ?2 where device_id = ?1', [deviceId, res.data?.hasUsers === true ? 1 : 0])
+}
