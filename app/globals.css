@@ -636,3 +636,10 @@ ul.arch .del svg { width: 17px; height: 17px; }
 @media (min-width: 640px) { .reg-btn { margin-inline: auto; } }
 .reg-btn svg { width: 18px; height: 18px; }
 .sheet .qr.big { width: min(260px, 86%); }
+
+/* خطوات الآيفون: إضافة صفحة الرمز إلى الشاشة الرئيسية */
+.pager .steps { background: #fff; color: var(--ink); border-radius: 18px; padding: 14px 16px; text-align: start; display: grid; gap: 8px; border-top: 5px solid var(--bell); }
+.pager .steps ol { padding-inline-start: 20px; display: grid; gap: 6px; font-size: var(--f-s); }
+.pager .steps small { color: var(--soft); font-size: var(--f-xs); }
+.pager .steps .share { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--t-sky); color: var(--i-sky); vertical-align: middle; }
+.pager .steps .share svg { width: 15px; height: 15px; }

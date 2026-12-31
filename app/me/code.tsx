@@ -15,6 +15,8 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
   const [note, setNote] = useState('')
   const [offline, setOffline] = useState(false)
   const [apple, setApple] = useState(true)
+  /** آيفون داخل سفاري (ليس من أيقونة الشاشة الرئيسية): التنبيهات لا تعمل هنا إطلاقًا */
+  const [inSafari, setInSafari] = useState(false)
   const first = useRef(true)
 
   const load = useCallback(async () => {
@@ -31,7 +33,9 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
     } catch { setOffline(true) }
   }, [])
   useEffect(() => {
-    setApple(/iPhone|iPad|iPod/.test(navigator.userAgent))
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    setApple(ios)
+    setInSafari(ios && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true))
     void load()
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 3000)
     const seen = () => { if (document.visibilityState === 'visible') void load() }
@@ -41,11 +45,13 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
   useEffect(() => {
     if (!me) return
     void QRCode.toString(me.code, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#12312c' } }).then(setSvg)
+    // أيقونة الشاشة الرئيسية في الآيفون تخزينها منفصل عن سفاري: المفتاح في الرابط يفتحها بالرمز نفسه
+    if (inSafari) history.replaceState(null, '', `/me?k=${me.key}`)
     const link = document.createElement('link')
     link.rel = 'manifest'; link.href = `/me/manifest?k=${me.key}`
     document.head.append(link)
     return () => link.remove()
-  }, [me?.code, me?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me?.code, me?.key, inSafari]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const noPush = () => setNote(apple ? 'على الآيفون: أضف هذه الصفحة إلى الشاشة الرئيسية وافتحها من هناك، ثم فعّل التنبيهات.' : 'لم تُفعَّل التنبيهات. اسمح بها لهذا الموقع من إعدادات المتصفح ثم حاول.')
   const arm = async () => {
@@ -87,7 +93,7 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
           // التسجيل ضغطة من العميل، فيُطلب إذن التنبيهات معها مباشرة
           try {
             setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false)
-            await arm()
+            if (!inSafari) await arm()
             // أندرويد: تُفتح شاشة الإضافة إلى محفظة Google مباشرة، فلا يبقى للعميل إلا ضغطة «إضافة»
             if (google && !apple) location.assign('/api/me/google')
           }
@@ -131,15 +137,26 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
         ))}
         {me && google && !apple && !me.wallet && <a className="btn go" href="/api/me/google">ثبّت البطاقة في محفظة Google</a>}
         {me?.wallet && <p className="hint">بطاقتك في محفظة Google: اعرض رمزها للكاشير.</p>}
-        {me && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
+        {me && inSafari && (
+          <div className="steps">
+            <b>ليصلك التنبيه والجوال مقفل</b>
+            <ol>
+              <li>اضغط زر المشاركة <span className="share" aria-label="زر المشاركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg></span> أسفل سفاري.</li>
+              <li>اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</li>
+              <li>افتح أيقونة «رمزي» من الشاشة الرئيسية واضغط «فعّل التنبيهات».</li>
+            </ol>
+            <small>مرة واحدة فقط. يحتاج آيفون بنظام 16.4 أو أحدث.</small>
+          </div>
+        )}
+        {me && !inSafari && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
         {me?.pushed && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق. <button className="linkish" onClick={test}>جرّب التنبيه</button></p>}
-        {me && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
+        {me && !inSafari && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
         {note && <p className="hint" role="status">{note}</p>}
-        <details className="install">
+        {!inSafari && <details className="install">
           <summary>احفظ الرمز على الشاشة الرئيسية</summary>
           <p>{apple ? 'اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية». يفتح رمزك بضغطة، ومنها تفعّل التنبيهات.'
             : 'افتح قائمة المتصفح ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق». يفتح رمزك بضغطة.'}</p>
-        </details>
+        </details>}
       </div>
       <footer className="by">
         <span>مقدم الخدمة <b>رِنّ RINN</b></span>
