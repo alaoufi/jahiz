@@ -16,6 +16,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const [receiving, setReceiving] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [closed, setClosed] = useState(false)
+  const claimed = useRef(false)
+  const asked = useRef(false)
   const [mobile, setMobile] = useState('')
   const [mobileNote, setMobileNote] = useState('')
   const [apple, setApple] = useState(true)
@@ -91,6 +93,9 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     // سفاري على آيفون يوفر التنبيهات فقط بعد إضافة الصفحة إلى الشاشة الرئيسية
     setSafari(iosSafari())
     setInstallable(ios && !('PushManager' in window))
+    // مرة واحدة فقط: طلبان متزامنان يُظهران الجوال نفسه كأنه ليس صاحب الطلب
+    if (claimed.current) return
+    claimed.current = true
     api<CustomerView>(`/api/o/${token}/claim`, {}).then(setO, () => setOffline(true))
   }, [token])
 
@@ -142,7 +147,6 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     }
     setArmed(false)
   }
-  const asked = useRef(false)
   useEffect(() => {
     if (asked.current || !o.mine || o.pushed || o.status !== 'preparing' || iosSafari()) return
     if (!('Notification' in window) || Notification.permission === 'denied') return
@@ -231,6 +235,17 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       )}
       <div className="panel">
         {offline && live && <p role="alert"><b>انقطع الاتصال، نحاول من جديد.</b></p>}
+        {safari && o.status === 'preparing' && waiting !== 'on' && <>
+          {waiting === 'cut' && <p className="warn">توقف الانتظار (مكالمة أو صوت من تطبيق آخر). اضغط لتكمل.</p>}
+          <button className="btn go" onClick={waitBySound}>نبّهني والجوال مقفل</button>
+        </>}
+        {safari && o.status === 'preparing' && waiting === 'on' && (
+          <p role="status"><b>ننتظر طلبك ✓</b> أقفل الجوال وسيرنّ عند الجاهزية. ارفع الصوت، ولا تغلق سفاري نهائيًا، ولا تشغّل صوتًا من تطبيق آخر.</p>
+        )}
+        {!safari && o.status === 'preparing' && armed && !o.pushed && <p className="big-note" role="status">اضغط <b>«سماح»</b></p>}
+        {!safari && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
+        {o.status === 'preparing' && note && <p role="status">{note}</p>}
+        {o.status === 'preparing' && o.pushed && !note && <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>}
         {o.mine && live && !o.known && (o.pushed || waiting === 'on') && (
           <form className="once" onSubmit={async (e) => {
             e.preventDefault()
@@ -244,17 +259,6 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
             <small>بالحفظ توافق على <a href="/privacy">سياسة الخصوصية</a>.</small>
           </form>
         )}
-        {safari && o.status === 'preparing' && waiting !== 'on' && <>
-          {waiting === 'cut' && <p className="warn">توقف الانتظار (مكالمة أو صوت من تطبيق آخر). اضغط لتكمل.</p>}
-          <button className="btn go" onClick={waitBySound}>نبّهني والجوال مقفل</button>
-        </>}
-        {safari && o.status === 'preparing' && waiting === 'on' && (
-          <p role="status"><b>ننتظر طلبك ✓</b> أقفل الجوال وسيرنّ عند الجاهزية. ارفع الصوت، ولا تغلق سفاري نهائيًا، ولا تشغّل صوتًا من تطبيق آخر.</p>
-        )}
-        {!safari && o.status === 'preparing' && armed && !o.pushed && <p className="big-note" role="status">اضغط <b>«سماح»</b></p>}
-        {!safari && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
-        {o.status === 'preparing' && note && <p role="status">{note}</p>}
-        {o.status === 'preparing' && o.pushed && !note && <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>}
         {o.status === 'preparing' && o.mine && installable && !safari && !o.pushed && (
           <details className="install">
             <summary>تنبيه والشاشة مقفلة على آيفون</summary>
