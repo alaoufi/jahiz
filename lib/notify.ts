@@ -1,4 +1,5 @@
 import { q } from './db'
+import { saveDelivery } from './delivery'
 import { appUrl, googleEnabled } from './env'
 import { statusText, thanksText } from './message'
 import { getOrderById } from './store'
@@ -48,11 +49,22 @@ export async function syncCustomer(orderId: string, alert: boolean) {
     googleEnabled()
       ? import('./google-wallet').then(({ syncGoogle }) =>
         syncGoogle(order.card_id!, alert && !done ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
-      : null,    // بطاقة رمز العميل الثابت (إن حفظها في محفظته) تعرض الطلب نفسه ويصلها التنبيه
+      : null,
+    // بطاقة رمز العميل الثابت (إن حفظها في محفظته) تعرض الطلب نفسه ويصلها التنبيه
     googleEnabled() && me
       ? import('./google-wallet').then(({ syncGoogleMe }) =>
         syncGoogleMe(me.device_id, me.code, alert && !done ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
       : null,
   ])
+  if (alert) {
+    const [who] = await q<{ device_id: string }>('select device_id from cards where id = ?1', [order.card_id])
+    const web = results[3], wallet = results[6]
+    if (who) await saveDelivery(who.device_id, {
+      at: Date.now(), kind: 'order',
+      web: web.status === 'fulfilled' ? (web.value as (number | string)[] | null) ?? [] : [String(web.reason?.message)],
+      // رسالة ما بعد الاستلام لا تُرسل للمحفظة (حدها 3 في اليوم)
+      wallet: !me || done ? null : wallet.status === 'fulfilled' ? wallet.value as string : String(wallet.reason?.message),
+    })
+  }
   for (const r of results) if (r.status === 'rejected') console.error('notify channel failed', r.reason?.message)
 }

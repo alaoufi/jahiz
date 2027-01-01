@@ -1,16 +1,27 @@
 import { after } from 'next/server'
-import { appUrl } from '@/lib/env'
+import { saveDelivery } from '@/lib/delivery'
+import { appUrl, googleEnabled } from '@/lib/env'
 import { deviceId, fail } from '@/lib/http'
+import { getCustomer } from '@/lib/store'
 import { pushDevice } from '@/lib/webpush'
 
-/** تنبيه تجريبي: واحد فوري يرجع نتيجته، وثانٍ بعد 15 ثانية ليجرّبه العميل والتطبيق مغلق */
+/** تنبيه تجريبي بعد 15 ثانية، ليقفل العميل جواله قبله. على المحفظة لمن حفظ البطاقة، وتُحفظ النتيجة */
 export async function POST() {
   const device = await deviceId()
-  if (!device) return fail(403, 'افتح صفحة رمزك أولًا.')
-  const msg = (n: number) => ({ title: 'تنبيه تجريبي من رِنّ', body: n === 1 ? 'التنبيهات تعمل على جوالك.' : 'وصلك هذا والتطبيق مغلق: التنبيهات تعمل.', url: `${appUrl()}/me`, tag: `test-${n}` })
-  const results = await pushDevice(device, msg(1))
-  if (results.some((r) => r === 201 || r === 200)) {
-    after(async () => { await new Promise((r) => setTimeout(r, 15000)); await pushDevice(device, msg(2)) })
-  }
-  return Response.json({ results })
+  const me = device ? await getCustomer(device) : null
+  if (!device || !me) return fail(403, 'افتح صفحة رمزك أولًا.')
+  after(async () => {
+    await new Promise((r) => setTimeout(r, 15000))
+    const title = 'تنبيه تجريبي من رِنّ', body = 'وصلك هذا والجوال مقفل: التنبيهات تعمل.'
+    const byWallet = googleEnabled() && !!me.google_saved
+    // من حفظ البطاقة يُجرَّب عليها وحدها، حتى لا يختلط تنبيه المتصفح بالنتيجة
+    const web = byWallet ? [] : await pushDevice(device, { title, body, url: `${appUrl()}/me`, tag: 'test' })
+    let wallet: string | null = null
+    if (byWallet) {
+      try { wallet = await (await import('@/lib/google-wallet')).syncGoogleMe(device, me.code, { id: `test-${Date.now()}`, title, body }) }
+      catch (e) { wallet = (e as Error).message }
+    }
+    await saveDelivery(device, { at: Date.now(), kind: 'test', web, wallet })
+  })
+  return Response.json({ ok: true })
 }

@@ -201,10 +201,10 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       )}
       <div className="panel">
         {offline && live && <p role="alert"><b>انقطع الاتصال، نحاول من جديد.</b></p>}
-        {o.status === 'preparing' && !armed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
+        {o.status === 'preparing' && !armed && !(google && !apple) && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
         {o.status === 'preparing' && note && <p role="status">{note}</p>}
         {o.status === 'preparing' && o.pushed && !note && <p role="status">التنبيه مفعّل على جوالك.</p>}
-        {o.status === 'preparing' && o.mine && installable && !o.pushed && (
+        {o.status === 'preparing' && o.mine && installable && !(google && !apple) && !o.pushed && (
           <details className="install">
             <summary>تنبيه والشاشة مقفلة على آيفون</summary>
             <ol>

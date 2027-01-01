@@ -1,9 +1,18 @@
 'use client'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Delivery } from '@/lib/delivery'
 import { ApiError, api, subscribePush } from '../client'
 
-type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; orders: { token: string; label: string; status: string; shop: string }[] }
+/** نتيجة آخر إرسال بكلمات مفهومة: هل قبله المزود؟ إن قبله ولم يظهر فالمانع في الجوال */
+function report(d: Delivery) {
+  const ok = (r: number | string) => r === 200 || r === 201
+  const web = !d.web.length ? 'غير مفعّل' : d.web.some(ok) ? 'قُبل ✓' : `رُفض (${d.web.join('، ')})`
+  const wallet = d.wallet === null ? 'لم يُرسل' : d.wallet === 'ok' ? 'قُبل ✓' : d.wallet === 'missing' || d.wallet === 'not-saved' ? 'البطاقة غير محفوظة'
+    : /quota/i.test(d.wallet) ? 'تجاوز حد قوقل (3 في اليوم)' : `رُفض (${d.wallet})`
+  return { web, wallet }
+}
+type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; last: Delivery | null; orders: { token: string; label: string; status: string; shop: string }[] }
 
 /** رمز العميل الثابت: يعرضه للكاشير بعد الدفع في أي محل، فيُربط طلبه به ويصله التنبيه */
 export default function MyCode({ google, appleWallet, vapid, phone }: { google: boolean; appleWallet: boolean; vapid: string; phone: string }) {
@@ -19,6 +28,9 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
   const [inSafari, setInSafari] = useState(false)
   const [inApp, setInApp] = useState(false)
   const first = useRef(true)
+
+  /** المحفظة متاحة لهذا الجوال: هي قناة التنبيه الوحيدة، ولا يُطلب إذن المتصفح إطلاقًا */
+  const byWallet = apple ? appleWallet : google
 
   const load = useCallback(async () => {
     try {
@@ -59,7 +71,10 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
     return () => link.remove()
   }, [me?.code, me?.key, inSafari]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const noPush = () => setNote(apple ? 'على الآيفون: أضف هذه الصفحة إلى الشاشة الرئيسية وافتحها من هناك، ثم فعّل التنبيهات.' : 'لم تُفعَّل التنبيهات. اسمح بها لهذا الموقع من إعدادات المتصفح ثم حاول.')
+  const noPush = () => setNote(apple ? 'على الآيفون: أضف هذه الصفحة إلى الشاشة الرئيسية وافتحها من هناك، ثم فعّل التنبيهات.'
+    : 'Notification' in window && Notification.permission === 'denied'
+      ? 'الإشعارات مرفوضة لهذا الموقع، فلن يسألك المتصفح مرة أخرى. اضغط الأيقونة بجانب الرابط أعلى الشاشة، ثم الأذونات، ثم الإشعارات، واختر السماح.'
+      : 'لم يُمنح الإذن. اضغط الزر مرة أخرى واختر «سماح». إن لم يظهر السؤال فشغّل إشعارات المتصفح من إعدادات الجوال.')
   const arm = async () => {
     try {
       const sub = await subscribePush(vapid)
@@ -72,21 +87,18 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
   // الإذن ممنوح من قبل: يُجدَّد الاشتراك بصمت عند كل فتح، فلا يضيع تنبيه بسبب اشتراك قديم أو مفتاح تغيّر
   const renewed = useRef(false)
   useEffect(() => {
-    if (!me || renewed.current || /RinnApp/.test(navigator.userAgent)) return
+    if (!me || byWallet || renewed.current || /RinnApp/.test(navigator.userAgent)) return
     renewed.current = true
     void subscribePush(vapid, false).then(async (sub) => {
       if (sub) { await api('/api/me/push', sub); setMe((m) => m && { ...m, pushed: true }) }
       else if (me.pushed) setMe((m) => m && { ...m, pushed: false })
     }).catch(() => {})
-  }, [me, vapid])
+  }, [me, vapid, byWallet])
   const test = async () => {
     setNote('جارٍ الإرسال…')
     try {
-      const { results } = await api<{ results: (number | string)[] }>('/api/me/test', {})
-      if (!results.length) { setMe((m) => m && { ...m, pushed: false }); return setNote('لا يوجد اشتراك تنبيهات على هذا الجوال. اضغط «فعّل التنبيهات».') }
-      if (results.some((r) => r === 201 || r === 200)) return setNote('أُرسل تنبيه الآن. أغلق التطبيق: سيصلك تنبيه ثانٍ خلال 15 ثانية.')
-      setMe((m) => m && { ...m, pushed: false })
-      setNote(`لم يُقبل التنبيه (${results.join('، ')}). اضغط «فعّل التنبيهات» من جديد.`)
+      await api('/api/me/test', {})
+      setNote('أقفل الجوال الآن. يصلك تنبيه خلال 15 ثانية. إن لم يصل فارجع هنا وانظر «نتيجة آخر إرسال».')
     } catch (e) { setNote(e instanceof ApiError ? e.message : 'تعذّر الإرسال.') }
   }
 
@@ -99,7 +111,7 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
           // التسجيل ضغطة من العميل، فيُطلب إذن التنبيهات معها مباشرة
           try {
             setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false)
-            if (!inSafari) await arm()
+            if (!inSafari && !byWallet) await arm()
             // أندرويد: تُفتح شاشة الإضافة إلى محفظة Google مباشرة، فلا يبقى للعميل إلا ضغطة «إضافة»
             if (google && !apple) location.assign('/api/me/google')
             // آيفون: تُفتح نافذة الإضافة إلى محفظة أبل مباشرة
@@ -145,9 +157,9 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
           </a>
         ))}
         {me && google && !apple && !me.wallet && <a className="btn go" href="/api/me/google">ثبّت البطاقة في محفظة Google</a>}
-        {me?.wallet && <p className="hint">بطاقتك في محفظة Google: اعرض رمزها للكاشير.</p>}
+        {me?.wallet && <p className="hint">بطاقتك في محفظة Google ✓ اعرضها للكاشير، وعليها يصلك تنبيه الجاهزية.</p>}
         {me && appleWallet && apple && <a className="btn go" href="/api/me/apple">أضف البطاقة إلى محفظة Apple</a>}
-        {me && inSafari && (
+        {me && inSafari && !byWallet && (
           <div className="steps">
             <b>ليصلك التنبيه والجوال مقفل</b>
             <ol>
@@ -158,12 +170,22 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
             <small>مرة واحدة فقط. يحتاج آيفون بنظام 16.4 أو أحدث.</small>
           </div>
         )}
-        {me && !inSafari && !inApp && !me.pushed && <button className={google && !apple && !me.wallet ? 'btn quiet' : 'btn go'} onClick={arm}>فعّل التنبيهات</button>}
-        {me?.pushed && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق.{!inApp && <> <button className="linkish" onClick={test}>جرّب التنبيه</button></>}</p>}
+        {me && !byWallet && !inSafari && !inApp && !me.pushed && <button className="btn go" onClick={arm}>فعّل التنبيهات</button>}
+        {me?.pushed && !byWallet && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق.</p>}
+        {me && !inApp && !inSafari && (byWallet ? me.wallet : me.pushed) && <button className="btn quiet" onClick={test}>جرّب التنبيه والجوال مقفل</button>}
         {me && inApp && !me.pushed && <p className="warn">الإشعارات متوقفة لهذا التطبيق. فعّلها من إعدادات الآيفون ليصلك تنبيه الجاهزية.</p>}
-        {me && !inSafari && !inApp && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
+        {me && !byWallet && !inSafari && !inApp && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
+        {me && byWallet && !apple && !me.wallet && <p className="warn">أضف البطاقة إلى المحفظة ليصلك تنبيه جاهزية طلبك.</p>}
         {note && <p className="hint" role="status">{note}</p>}
-        {!inSafari && !inApp && <details className="install">
+        {me?.last && !inApp && (() => { const r = report(me.last); return (
+          <details className="install">
+            <summary>نتيجة آخر إرسال</summary>
+            <p>{me.last.kind === 'test' ? 'تجربة' : 'طلب'}، {new Date(me.last.at).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}.</p>
+            {!byWallet && <p>المتصفح: {r.web}</p>}
+            {!apple && <p>محفظة Google: {r.wallet}</p>}
+            {me.last.wallet === 'ok' && !apple && <p>قُبل ولم يظهر على جوالك؟ المانع من الجوال: في إعدادات الجوال، التطبيقات، ثم محفظة Google (Google Wallet)، شغّل الإشعارات، واجعل البطارية «غير مقيّدة»، واسمح بالتشغيل التلقائي إن وُجد.</p>}
+          </details>) })()}
+        {!byWallet && !inSafari && !inApp && <details className="install">
           <summary>احفظ الرمز على الشاشة الرئيسية</summary>
           <p>{apple ? 'اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية». يفتح رمزك بضغطة، ومنها تفعّل التنبيهات.'
             : 'افتح قائمة المتصفح ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق». يفتح رمزك بضغطة.'}</p>

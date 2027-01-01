@@ -3,6 +3,7 @@ import { DEVICE_COOKIE, deviceKey, newToken, readDeviceKey } from '@/lib/auth'
 import { apnsLive, getApns } from '@/lib/apns'
 import { usesOf, vipUses } from '@/lib/customers'
 import { q } from '@/lib/db'
+import { getDelivery } from '@/lib/delivery'
 import { body, cookieOptions, deviceId, fail, str } from '@/lib/http'
 import { cleanMobile, customerFor, getCustomer, liveOrders } from '@/lib/store'
 
@@ -26,5 +27,5 @@ export async function POST(req: Request) {
   // تنبيهات المتصفح، أو تنبيهات تطبيق الآيفون ما دام إذنه ساريًا
   const pushed = (await q('select 1 from customer_subs where device_id = ?1 limit 1', [device])).length > 0 || apnsLive(await getApns(device))
   const uses = await usesOf(device), vip = await vipUses()
-  return Response.json({ uses, vip: vip > 0 && uses >= vip, code: me.code, key: deviceKey(device), pushed, wallet: !!me.google_saved, orders: await liveOrders(device) })
+  return Response.json({ uses, vip: vip > 0 && uses >= vip, code: me.code, key: deviceKey(device), pushed, wallet: !!me.google_saved, last: await getDelivery(device), orders: await liveOrders(device) })
 }

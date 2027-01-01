@@ -40,7 +40,11 @@ async function call(method: 'POST' | 'PATCH' | 'PUT', path: string, data: unknow
     method, body: JSON.stringify(data), signal: AbortSignal.timeout(8000),
     headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
   })
-  if (!res.ok && res.status !== 404 && res.status !== 409) throw new Error(`Google Wallet ${path}: ${res.status}`)
+  if (!res.ok && res.status !== 404 && res.status !== 409) {
+    // سبب قوقل مهم للتشخيص (مثل تجاوز 3 إشعارات في اليوم)، ولا يحمل رمز العميل
+    const why = await res.json().catch(() => null) as { error?: { message?: string; errors?: { reason?: string }[] } } | null
+    throw new Error(`Google Wallet ${res.status} ${why?.error?.errors?.[0]?.reason ?? ''}`.trim())
+  }
   return { status: res.status, data: await res.json().catch(() => null) as any }
 }
 
@@ -142,14 +146,16 @@ export async function googleMeSaveUrl(deviceId: string, code: string) {
     payload: { genericObjects: [{ id: object.id, classId: object.classId }] },
   })}`
 }
-export async function syncGoogleMe(deviceId: string, code: string, notify?: { id: string; title: string; body: string }) {
+export async function syncGoogleMe(deviceId: string, code: string, notify?: { id: string; title: string; body: string }): Promise<string> {
   const object = await meObject(deviceId, code)
   const res = await call('PATCH', `genericObject/${object.id}`, object)
-  if (res.status === 404) return
+  if (res.status === 404) return 'missing'
   if (notify) {
     await call('POST', `genericObject/${object.id}/addMessage`, {
       message: { id: notify.id, header: notify.title, body: notify.body, messageType: 'TEXT_AND_NOTIFY' },
     })
   }
-  await q('update customers set google_saved = ?2 where device_id = ?1', [deviceId, res.data?.hasUsers === true ? 1 : 0])
+  const saved = res.data?.hasUsers === true
+  await q('update customers set google_saved = ?2 where device_id = ?1', [deviceId, saved ? 1 : 0])
+  return saved ? 'ok' : 'not-saved'
 }
