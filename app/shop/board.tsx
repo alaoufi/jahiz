@@ -196,14 +196,15 @@ function Foot({ o, goal, onOpen }: { o: BoardOrder; goal: number; onOpen: () => 
   )
 }
 
-/** العميل يعرض رمزه الثابت والكاشير يمسحه، فتُفتح الكاميرا مباشرة. العميل الجديد يمسح رمز التسجيل مرة واحدة */
+/** العميل يمسح رمز الطلب، أو يقول رقم جواله إن سجّله من قبل، أو يمسح الكاشير رمزه الثابت */
 function Sheet({ o, goal, onClose, act }: {
   o: BoardOrder; goal: number; onClose: () => void; act: (data: object) => Promise<boolean>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [svg, setSvg] = useState('')
-  const [scan, setScan] = useState(!o.linked)
-  const [showQr, setShowQr] = useState(false)
+  const [scan, setScan] = useState(false)
+  const [showQr, setShowQr] = useState(true)
+  const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => {
@@ -235,7 +236,18 @@ function Sheet({ o, goal, onClose, act }: {
         {o.status === 'ready' && !!o.linked && (
           <button className="btn" onClick={async () => { if (await act({ action: 'remind' })) setNote('تم إرسال التذكير.') }}>تذكير العميل</button>
         )}
-        {!o.linked && !scan && <button className="btn go" onClick={() => setScan(true)}>مسح رمز العميل</button>}
+        {!o.linked && !scan && (
+          <form className="by-phone" onSubmit={async (e) => {
+            e.preventDefault()
+            const ok = await act({ action: 'phone', phone })
+            setNote(ok ? 'تم ربط العميل بالطلب ✓' : 'الرقم غير مسجل. اطلب من العميل مسح الرمز.')
+            if (ok) setTimeout(() => ref.current?.close(), 900)
+          }}>
+            <input type="tel" inputMode="tel" dir="ltr" maxLength={16} placeholder="أو جوال العميل" aria-label="جوال العميل" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <button className="btn go" disabled={phone.trim().length < 9}>ربط</button>
+          </form>
+        )}
+        {!o.linked && !scan && <button className="btn quiet" onClick={() => setScan(true)}>مسح رمز العميل بالكاميرا</button>}
         {!o.linked && (scan || !showQr) && <button className="btn quiet" onClick={() => { setScan(false); setShowQr(true) }}>اعرض الرمز ليمسحه العميل</button>}
         <button className="btn quiet" onClick={() => ref.current?.close()}>إخفاء</button>
         <button className="btn stop" onClick={async () => {

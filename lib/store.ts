@@ -148,7 +148,8 @@ export async function listBoard(shop: Shop) {
         case when m.loyalty = 0 or s.loyalty_off = 1 then null
           when m.loyalty_days is not null and c.stamps_since < ?2 - m.loyalty_days * 86400000 then 0 else c.stamps end as stamps,
         (coalesce(c.google_saved, 0)
-          or exists (select 1 from push_subs p where p.card_id = o.card_id)) as alerts
+          or exists (select 1 from push_subs p join cards x on x.id = p.card_id where x.device_id = c.device_id)
+          or exists (select 1 from customer_subs u where u.device_id = c.device_id)) as alerts
       from orders o join shops s on s.id = o.shop_id join ${BRAND} left join cards c on c.id = o.card_id
       where o.shop_id = ?1 and o.status in ('preparing', 'ready')
       order by o.business_day, o.number`, [shop.id, now]],
@@ -237,6 +238,14 @@ export async function linkCustomer(shopId: string, orderId: string, code: string
       where id = ?1 and shop_id = ?2 and status in ('preparing', 'ready') returning id`, [orderId, shopId, who.org, who.device_id]],
   ])
   return rows.length > 0
+}
+
+/** العميل يقول رقم جواله بدل المسح: يصلح في أي محل بعد أن سجّل رقمه مرة. آخر جوال سجّل الرقم هو المقصود */
+export async function linkPhone(shopId: string, orderId: string, phone: string) {
+  const n = /(5\d{8})$/.exec(phone)?.[1]
+  const [who] = await q<{ code: string }>(
+    `select code from customers where phone in (${n ? "'0' || ?1, '966' || ?1, '+966' || ?1" : '?1'}) order by created_at desc limit 1`, [n ?? phone])
+  return who ? linkCustomer(shopId, orderId, who.code) : false
 }
 
 /** طلبات هذا الجوال القائمة في كل المحلات، الأحدث أولًا */

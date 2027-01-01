@@ -2,7 +2,7 @@ import { cardKey } from './auth'
 import { readyText, thanksText } from './message'
 import { q } from './db'
 import { deviceId } from './http'
-import { type CustomerOrder, cardForDevice, getOrder, getRating, liveStamps } from './store'
+import { type CustomerOrder, cardForDevice, getCustomer, getOrder, getRating, liveStamps } from './store'
 
 /** يرجع بطاقة هذا الجوال فقط إذا كان هو صاحب الطلب */
 export async function ownCard(order: CustomerOrder) {
@@ -20,7 +20,7 @@ export async function ownOrder(token: string) {
 export async function customerView(order: CustomerOrder) {
   const card = await ownCard(order)
   const push = card
-    ? await q(`select 1 from push_subs where card_id = ?1
+    ? await q(`select 1 from push_subs where card_id in (select x.id from cards x where x.device_id = (select device_id from cards where id = ?1))
       union select 1 from customer_subs where device_id = (select device_id from cards where id = ?1) limit 1`, [card.id]) : []
   const rating = card && order.status === 'picked_up' ? await getRating(order.id) : null
   return {
@@ -29,7 +29,7 @@ export async function customerView(order: CustomerOrder) {
     mine: !!card, stamps: card && order.loyalty ? liveStamps(card, order.loyalty_days) : null,
     reward: order.reward ?? 'طلب مجاني', days: order.loyalty_days,
     readyText: readyText(order), thanks: thanksText(order),
-    pushed: push.length > 0, install: card ? cardKey(card.id) : null,
+    pushed: push.length > 0, known: card ? !!(await getCustomer((await deviceId())!))?.phone : false, install: card ? cardKey(card.id) : null,
     rated: rating?.stars ?? null,
   }
 }

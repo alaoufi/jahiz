@@ -42,9 +42,9 @@ async function send(s: Sub, payload: Payload): Promise<number | string> {
 }
 
 export async function pushWeb(cardId: string, payload: Payload) {
-  // اشتراكات البطاقة نفسها، واشتراكات صاحبها من صفحة «رمزي» (تصلح لكل المحلات)
+  // «السماح» مرة واحدة يصلح لكل المحلات: اشتراكات كل بطاقات هذا الجوال، وما فعّله من صفحة «رمزي»
   const subs = await q<Sub>(
-    `select endpoint, p256dh, auth, 0 as mine from push_subs where card_id = ?1
+    `select endpoint, p256dh, auth, 0 as mine from push_subs where card_id in (select x.id from cards x where x.device_id = (select device_id from cards where id = ?1))
      union select endpoint, p256dh, auth, 1 from customer_subs where device_id = (select device_id from cards where id = ?1) limit 8`, [cardId])
   return Promise.all(subs.map((s) => send(s, payload)))
 }

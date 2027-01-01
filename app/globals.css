@@ -662,3 +662,10 @@ ul.arch .del svg { width: 17px; height: 17px; }
 /* كلمة واحدة للعميل: «سماح» ثم «تم» */
 .pager .big-note { font-size: var(--f-l); text-align: center; padding: 14px 16px; border-radius: 16px; background: var(--bell); color: var(--ink); }
 .pager .big-note.ok { background: #fff; }
+
+.sheet .by-phone, .pager .once span { display: flex; gap: 8px; }
+.sheet .by-phone input, .pager .once input { flex: 1; min-width: 0; border: 0; border-radius: 14px; background: var(--field); color: var(--ink); text-align: center; font-size: 16px; padding: 0 10px; min-height: 46px; }
+.sheet .by-phone .btn, .pager .once .btn { flex: none; }
+.pager .once { display: grid; gap: 10px; text-align: start; background: #fff; color: var(--ink); border-radius: 18px; padding: 14px 16px; }
+.pager .once label { display: grid; gap: 2px; }
+.pager .once small { color: var(--soft); font-size: var(--f-xs); }

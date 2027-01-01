@@ -125,6 +125,7 @@ create table if not exists customer_subs (
   p256dh text not null,
   auth text not null
 );
+create index if not exists customers_phone_idx on customers (phone);
 create index if not exists customer_subs_device_idx on customer_subs (device_id);
 create table if not exists apple_me_regs (
   device text not null,

@@ -16,6 +16,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const [receiving, setReceiving] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [closed, setClosed] = useState(false)
+  const [mobile, setMobile] = useState('')
+  const [mobileNote, setMobileNote] = useState('')
   const [apple, setApple] = useState(true)
   const audio = useRef<AudioContext | null>(null)
   const heard = useRef(initial.status === 'ready' ? initial.reminds : -1)
@@ -229,6 +231,19 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       )}
       <div className="panel">
         {offline && live && <p role="alert"><b>انقطع الاتصال، نحاول من جديد.</b></p>}
+        {o.mine && live && !o.known && (o.pushed || waiting === 'on') && (
+          <form className="once" onSubmit={async (e) => {
+            e.preventDefault()
+            try { await api('/api/me', { phone: mobile }); setO((v) => ({ ...v, known: true })); setMobileNote('') }
+            catch (err) { setMobileNote((err as Error).message) }
+          }}>
+            <label htmlFor="mobile"><b>لا تمسح مرة ثانية في أي محل</b><small>اختياري: اكتب جوالك، وفي المرة القادمة قل رقمك للكاشير فقط.</small></label>
+            <span><input id="mobile" type="tel" inputMode="tel" dir="ltr" autoComplete="tel" maxLength={16} placeholder="05xxxxxxxx" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+              <button className="btn go" disabled={mobile.trim().length < 9}>حفظ</button></span>
+            {mobileNote && <small role="alert">{mobileNote}</small>}
+            <small>بالحفظ توافق على <a href="/privacy">سياسة الخصوصية</a>.</small>
+          </form>
+        )}
         {safari && o.status === 'preparing' && waiting !== 'on' && <>
           {waiting === 'cut' && <p className="warn">توقف الانتظار (مكالمة أو صوت من تطبيق آخر). اضغط لتكمل.</p>}
           <button className="btn go" onClick={waitBySound}>نبّهني والجوال مقفل</button>
