@@ -207,8 +207,8 @@ function Sheet({ o, goal, onClose, act }: {
   const [note, setNote] = useState('')
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => {
-    // رمز الطلب: يمسحه العميل فيُربط الطلب به، وإن كان جديدًا يسجّل في الخطوة نفسها
-    QRCode.toString(`${location.origin}/me?o=${o.token}`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
+    // رمز الطلب: يمسحه العميل فتُفتح صفحة طلبه مباشرة ويُسأل «السماح»، بلا تسجيل
+    QRCode.toString(`${location.origin}/o/${o.token}`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
   }, [o.token])
   const linkCard = useCallback(async (card: string) => {
     setScan(false)

@@ -122,23 +122,31 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     document.title = o.status === 'ready' ? `✅ ${o.readyText}` : `طلب ${o.number}`
   }, [o.status, o.reminds, o.number, o.readyText])
 
+  /** يُطلب «السماح» وحده فور فتح الصفحة، بلا زر. الزر يبقى لمن أغلق السؤال دون جواب */
   async function arm() {
-    audio.current ??= new AudioContext()
-    void audio.current.resume()
-    setArmed(true)
-    const wake = await navigator.wakeLock?.request('screen').then(() => true, () => false)
-    if (o.mine) {
-      try {
-        const sub = await subscribePush(vapid)
-        if (sub) {
-          await api(`/api/o/${token}/push`, sub)
-          return setNote('سيصلك تنبيه عند الجاهزية، حتى لو أغلقت الصفحة.')
-        }
-      } catch { /* نكمل بالصوت داخل الصفحة */ }
+    setArmed(true); setNote('')
+    try {
+      const sub = await subscribePush(vapid)
+      if (sub) {
+        await api(`/api/o/${token}/push`, sub)
+        setO((v) => ({ ...v, pushed: true }))
+        return
+      }
+      setNote('Notification' in window && Notification.permission === 'denied'
+        ? 'الإشعارات مرفوضة لهذا الموقع. أبقِ الصفحة مفتوحة لترى حالة طلبك.' : 'اضغط الزر ثم «سماح» ليصلك التنبيه بعد إغلاق الصفحة.')
+    } catch (e) {
+      const why = e instanceof ApiError ? e.message : `${(e as Error).name}: ${(e as Error).message}`.slice(0, 120)
+      setNote(`تعذّر تفعيل التنبيه. السبب: ${why}`)
     }
-    setNote(wake ? 'سيرن جوالك عند الجاهزية. أبقِ هذه الصفحة مفتوحة.'
-      : 'سيرن جوالك عند الجاهزية. أبقِ الصفحة مفتوحة ولا تقفل الشاشة.')
+    setArmed(false)
   }
+  const asked = useRef(false)
+  useEffect(() => {
+    if (asked.current || !o.mine || o.pushed || o.status !== 'preparing' || iosSafari()) return
+    if (!('Notification' in window) || Notification.permission === 'denied') return
+    asked.current = true
+    void arm()
+  }, [o.mine, o.pushed, o.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const title = {
     preparing: 'قيد التحضير', ready: o.readyText, picked_up: 'تم الاستلام، بالعافية',
@@ -228,9 +236,10 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
         {safari && o.status === 'preparing' && waiting === 'on' && (
           <p role="status"><b>ننتظر طلبك ✓</b> أقفل الجوال وسيرنّ عند الجاهزية. ارفع الصوت، ولا تغلق سفاري نهائيًا، ولا تشغّل صوتًا من تطبيق آخر.</p>
         )}
+        {!safari && o.status === 'preparing' && armed && !o.pushed && <p className="big-note" role="status">اضغط <b>«سماح»</b></p>}
         {!safari && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
         {o.status === 'preparing' && note && <p role="status">{note}</p>}
-        {o.status === 'preparing' && o.pushed && !note && <p role="status">التنبيه مفعّل على جوالك.</p>}
+        {o.status === 'preparing' && o.pushed && !note && <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>}
         {o.status === 'preparing' && o.mine && installable && !safari && !o.pushed && (
           <details className="install">
             <summary>تنبيه والشاشة مقفلة على آيفون</summary>

@@ -658,3 +658,7 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .legal a { color: var(--go-deep); font-weight: 600; }
 .signup .terms { color: var(--soft); font-size: var(--f-xs); text-align: center; }
 .signup .terms a { color: var(--go-deep); }
+
+/* كلمة واحدة للعميل: «سماح» ثم «تم» */
+.pager .big-note { font-size: var(--f-l); text-align: center; padding: 14px 16px; border-radius: 16px; background: var(--bell); color: var(--ink); }
+.pager .big-note.ok { background: #fff; }

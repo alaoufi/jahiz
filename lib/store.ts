@@ -215,6 +215,10 @@ export async function customerFor(deviceId: string, at = Date.now(), phone: stri
 export async function getCustomer(deviceId: string) {
   return (await q<Customer>('select device_id, code, google_saved, phone from customers where device_id = ?1', [deviceId]))[0] ?? null
 }
+/** جوال نعرفه: مسح طلبًا في أي محل، أو سجّل برقمه */
+export async function knownDevice(deviceId: string) {
+  return (await q(`select 1 from cards where device_id = ?1 union select 1 from customers where device_id = ?1 limit 1`, [deviceId])).length > 0
+}
 /** جوال العميل: 05xxxxxxxx أو بصيغة دولية. يُحفظ بأرقامه فقط مع + إن وُجدت */
 export function cleanMobile(v: unknown) {
   const s = (typeof v === 'string' ? v : '').replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\s\-()]/g, '')
