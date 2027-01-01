@@ -32,6 +32,8 @@ final class Model: ObservableObject {
 
     @Published var target: URL = Model.home
     @Published var pushToken: String?
+    /// إذن كامل بصوت وبلا حد 8 ساعات
+    var fullPermission = false
 
     /// لا نفتح إلا صفحات موقعنا، حتى لا يُستغل التطبيق لعرض موقع آخر
     func open(_ url: URL) {
@@ -48,23 +50,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    /// App Clip يأخذ إذنًا مؤقتًا (8 ساعات) دون سؤال. التطبيق الكامل يسأل مرة واحدة.
+    /// سؤال «السماح بالإشعارات» مرة واحدة، في التطبيق وفي الـ App Clip.
+    /// الـ App Clip يملك إذنًا مؤقتًا بلا سؤال (8 ساعات)، لكن منفّذًا سبقنا وجده صامتًا والجوال مقفل،
+    /// فنطلب الإذن الكامل ليأتي الإشعار بصوت ودون حد الساعات. إن رُفض بقي ما يسمح به النظام.
     private func registerForPush(_ application: UIApplication) {
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { settings in
             switch settings.authorizationStatus {
-            case .authorized, .provisional, .ephemeral:
-                DispatchQueue.main.async { application.registerForRemoteNotifications() }
-            case .notDetermined:
-                #if APPCLIP
-                break // فتحه العميل من بطاقة أوقف فيها الإشعارات
-                #else
-                center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-                    if granted { DispatchQueue.main.async { application.registerForRemoteNotifications() } }
-                }
-                #endif
+            case .notDetermined, .ephemeral:
+                center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in self.register(application) }
             default:
-                break
+                self.register(application)
+            }
+        }
+    }
+
+    private func register(_ application: UIApplication) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let status = settings.authorizationStatus
+            guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+            DispatchQueue.main.async {
+                Model.shared.fullPermission = status == .authorized
+                application.registerForRemoteNotifications()
             }
         }
     }
@@ -161,7 +168,7 @@ struct WebScreen: UIViewRepresentable {
             #endif
             let js = """
             fetch('/api/me/apns', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ token: '\(token)', clip: \(clip), sandbox: \(sandbox) }) })
+              body: JSON.stringify({ token: '\(token)', clip: \(clip), full: \(Model.shared.fullPermission), sandbox: \(sandbox) }) })
               .then(function () { window.dispatchEvent(new Event('rinn-push')) })
             """
             web.evaluateJavaScript(js, completionHandler: nil)

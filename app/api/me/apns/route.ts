@@ -8,6 +8,6 @@ export async function POST(req: Request) {
   if (!device || !(await getCustomer(device))?.phone) return fail(403, 'سجّل برقم جوالك أولًا.')
   const data = await body(req)
   if (!validToken(data.token)) return fail(400, 'رمز الجهاز غير صالح.')
-  await saveApns(device, { token: data.token, clip: data.clip === true, sandbox: data.sandbox === true })
+  await saveApns(device, { token: data.token, clip: data.clip === true, full: data.full === true, sandbox: data.sandbox === true })
   return Response.json({ ok: true })
 }

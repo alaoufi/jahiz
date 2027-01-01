@@ -45,6 +45,7 @@ test('إشعار أبل: توقيع صحيح، وطلب بصوت للجهاز ا
   const reg = (await a.getApns('dev-ios'))!
   expect(a.apnsLive({ ...reg, clip: true }, reg.at + 7 * 3600_000)).toBe(true)
   expect(a.apnsLive({ ...reg, clip: true }, reg.at + 9 * 3600_000)).toBe(false)
+  expect(a.apnsLive({ ...reg, clip: true, full: true }, reg.at + 48 * 3600_000)).toBe(true) // ضغط «السماح»
   expect(a.apnsLive({ ...reg, clip: false }, reg.at + 900 * 3600_000)).toBe(true)
   vi.stubGlobal('fetch', async () => new Response('{"reason":"Unregistered"}', { status: 410 }))
   await syncCustomer(o.id, true)

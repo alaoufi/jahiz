@@ -67,7 +67,7 @@ targets:
         UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: false
         NSAppClip:
-          # إشعارات لمدة 8 ساعات من كل فتح، دون نافذة طلب الإذن
+          # احتياط لمن رفض الإذن الكامل: إشعارات 8 ساعات من كل فتح، وقد تكون صامتة
           NSAppClipRequestEphemeralUserNotification: true
           NSAppClipRequestLocationConfirmation: false
     entitlements:

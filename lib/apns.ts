@@ -7,7 +7,7 @@ export const CLIP_ID = 'me.alaoufi.rinn.Clip'
 const env = () => ({ team: process.env.APPLE_TEAM_ID, keyId: process.env.APNS_KEY_ID, key: process.env.APNS_KEY })
 export const apnsConfigured = () => { const e = env(); return !!(e.team && e.keyId && e.key) }
 
-type Reg = { token: string; clip: boolean; sandbox: boolean; at: number }
+type Reg = { token: string; clip: boolean; full?: boolean; sandbox: boolean; at: number }
 const key = (deviceId: string) => `apns:${deviceId}`
 /** رمز الجهاز 64 خانة سداسية أو أطول. يُحفظ آخر رمز فقط لكل عميل */
 export const validToken = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64,200}$/.test(v)
@@ -17,8 +17,8 @@ export async function getApns(deviceId: string) {
   const v = (await q<{ value: string }>('select value from settings where key = ?1', [key(deviceId)]))[0]?.value
   return v ? JSON.parse(v) as Reg : null
 }
-/** إذن الـ App Clip مؤقت: 8 ساعات من آخر فتح، وبعدها لا فائدة من الإرسال */
-export const apnsLive = (r: Reg | null, now = Date.now()) => !!r && (!r.clip || now - r.at < 8 * 3600_000)
+/** الـ App Clip بلا «السماح» إذنه مؤقت: 8 ساعات من آخر فتح. ومن ضغط «السماح» لا حد له */
+export const apnsLive = (r: Reg | null, now = Date.now()) => !!r && (!r.clip || !!r.full || now - r.at < 8 * 3600_000)
 
 const b64url = (b: ArrayBuffer | Uint8Array | string) =>
   Buffer.from(typeof b === 'string' ? Buffer.from(b) : new Uint8Array(b as ArrayBuffer)).toString('base64url')
