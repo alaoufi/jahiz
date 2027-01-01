@@ -20,7 +20,8 @@ export async function ownOrder(token: string) {
 export async function customerView(order: CustomerOrder) {
   const card = await ownCard(order)
   const push = card
-    ? await q('select 1 from push_subs where card_id = ?1 limit 1', [card.id]) : []
+    ? await q(`select 1 from push_subs where card_id = ?1
+      union select 1 from customer_subs where device_id = (select device_id from cards where id = ?1) limit 1`, [card.id]) : []
   const rating = card && order.status === 'picked_up' ? await getRating(order.id) : null
   return {
     number: order.label, status: order.status, reminds: order.remind_count,

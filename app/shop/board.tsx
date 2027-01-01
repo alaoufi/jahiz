@@ -205,8 +205,9 @@ function Sheet({ o, goal, onClose, act }: {
   const [note, setNote] = useState('')
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => {
-    QRCode.toString(`${location.origin}/me`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
-  }, [])
+    // رمز الطلب: يمسحه العميل فيُربط الطلب به، وإن كان جديدًا يسجّل في الخطوة نفسها
+    QRCode.toString(`${location.origin}/me?o=${o.token}`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
+  }, [o.token])
   const linkCard = useCallback(async (card: string) => {
     setScan(false)
     const ok = await act({ action: 'link', card })
@@ -223,7 +224,7 @@ function Sheet({ o, goal, onClose, act }: {
           <p>{o.alerts ? 'مربوط بجوال العميل، والتنبيه مفعّل.' : 'مربوط بجوال العميل. التنبيه يظهر له ما دامت الصفحة مفتوحة، فناده بالرقم أيضًا.'}
             {o.stamps !== null && ` الأختام: ${o.stamps} من ${goal}.`}</p>
         ) : showQr ? (
-          <><p><b>عميل جديد؟</b> يمسح هذا الرمز بكاميرا جواله مرة واحدة ليحصل على رمزه الثابت، ثم امسح رمزه.</p><div className="qr" dangerouslySetInnerHTML={{ __html: svg }} /></>
+          <><p><b>العميل يمسح هذا الرمز بكاميرا جواله.</b> يُربط الطلب به مباشرة، ولا تحتاج مسح رمزه.</p><div className="qr" dangerouslySetInnerHTML={{ __html: svg }} /></>
         ) : <p><b>لم يُربط الطلب بعميل بعد.</b></p>}
         {note && <p role="status"><b>{note}</b></p>}
         {!!o.linked && (o.stamps ?? 0) >= goal && (
@@ -233,7 +234,7 @@ function Sheet({ o, goal, onClose, act }: {
           <button className="btn" onClick={async () => { if (await act({ action: 'remind' })) setNote('تم إرسال التذكير.') }}>تذكير العميل</button>
         )}
         {!o.linked && !scan && <button className="btn go" onClick={() => setScan(true)}>مسح رمز العميل</button>}
-        {!o.linked && (scan || !showQr) && <button className="btn quiet" onClick={() => { setScan(false); setShowQr(true) }}>عميل جديد بلا رمز</button>}
+        {!o.linked && (scan || !showQr) && <button className="btn quiet" onClick={() => { setScan(false); setShowQr(true) }}>اعرض الرمز ليمسحه العميل</button>}
         <button className="btn quiet" onClick={() => ref.current?.close()}>إخفاء</button>
         <button className="btn stop" onClick={async () => {
           if ((await ask({ tone: 'danger', title: `إلغاء الطلب ${o.label}؟`, text: 'يختفي الطلب من الشاشة، ويرى العميل أنه أُلغي.', ok: 'إلغاء الطلب', cancel: 'تراجع' }))

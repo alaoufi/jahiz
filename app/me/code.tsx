@@ -10,12 +10,15 @@ function report(d: Delivery) {
   const web = !d.web.length ? 'غير مفعّل' : d.web.some(ok) ? 'قُبل ✓' : `رُفض (${d.web.join('، ')})`
   const wallet = d.wallet === null ? 'لم يُرسل' : d.wallet === 'ok' ? 'قُبل ✓' : d.wallet === 'missing' || d.wallet === 'not-saved' ? 'البطاقة غير محفوظة'
     : /quota/i.test(d.wallet) ? 'تجاوز حد قوقل (3 في اليوم)' : `رُفض (${d.wallet})`
-  return { web, wallet }
+  return { web, wallet, accepted: d.web.some(ok) }
 }
+/** الآيفون داخل سفاري (لا من أيقونة الشاشة الرئيسية ولا من تطبيق رِنّ): أبل تمنع التنبيهات هنا */
+const iosSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !/RinnApp/.test(navigator.userAgent)
+  && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true)
 type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; last: Delivery | null; orders: { token: string; label: string; status: string; shop: string }[] }
 
 /** رمز العميل الثابت: يعرضه للكاشير بعد الدفع في أي محل، فيُربط طلبه به ويصله التنبيه */
-export default function MyCode({ google, appleWallet, vapid, phone }: { google: boolean; appleWallet: boolean; vapid: string; phone: string }) {
+export default function MyCode({ appleWallet, vapid, phone }: { appleWallet: boolean; vapid: string; phone: string }) {
   const [me, setMe] = useState<Me | null>(null)
   const [register, setRegister] = useState(false)
   const [phoneNo, setPhoneNo] = useState('')
@@ -29,17 +32,30 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
   const [inApp, setInApp] = useState(false)
   const first = useRef(true)
 
-  /** المحفظة متاحة لهذا الجوال: هي قناة التنبيه الوحيدة، ولا يُطلب إذن المتصفح إطلاقًا */
-  const byWallet = apple ? appleWallet : google
+  /** أثناء التسجيل وسؤال «السماح» لا ننتقل لصفحة أخرى، وإلا اختفى السؤال قبل أن يجيب */
+  const signing = useRef(false)
+  const claimed = useRef(false)
 
   const load = useCallback(async () => {
+    if (signing.current) return
     try {
       const k = first.current ? new URLSearchParams(location.search).get('k') ?? '' : ''
       const next = await api<Me & { register?: boolean }>('/api/me', { k })
       first.current = false
       setOffline(false)
       if (next.register) return setRegister(true)
+      if (signing.current) return
       setRegister(false); setMe(next)
+      const stay = iosSafari() && !next.pushed // تبقى خطوات الآيفون أمامه، والطلب يظهر تحتها
+      // مسح رمز الطلب من شاشة الكاشير: يُربط الطلب به فورًا
+      const o = new URLSearchParams(location.search).get('o') ?? ''
+      if (/^[\w-]{10,80}$/.test(o) && !claimed.current) {
+        claimed.current = true
+        await api(`/api/o/${o}/claim`, {}).catch(() => {})
+        sessionStorage.setItem(`rinn-seen-${o}`, '1')
+        if (!stay) return location.replace(`/o/${o}`)
+      }
+      if (stay) return
       // طلب جديد رُبط بالرمز: تُفتح صفحته مرة واحدة ليرى العميل رقمه ويرنّ جواله عند الجاهزية
       const fresh = next.orders.find((o) => !sessionStorage.getItem(`rinn-seen-${o.token}`))
       if (fresh) { sessionStorage.setItem(`rinn-seen-${fresh.token}`, '1'); location.assign(`/o/${fresh.token}`) }
@@ -51,14 +67,17 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
     // داخل تطبيق رِنّ للآيفون (أو الـ App Clip) الإشعارات من التطبيق نفسه، فلا خطوات ولا زر تفعيل
     const native = /RinnApp/.test(navigator.userAgent)
     setInApp(native)
-    setInSafari(ios && !native && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true))
+    setInSafari(iosSafari())
+    // لا نعرض تثبيت أيقونة: عامل التنبيهات يتثبّت بصمت مع «سماح»
+    const offer = (e: Event) => e.preventDefault()
+    window.addEventListener('beforeinstallprompt', offer)
     const pushReady = () => void load()
     window.addEventListener('rinn-push', pushReady)
     void load()
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 3000)
     const seen = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', seen)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen); window.removeEventListener('rinn-push', pushReady) }
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen); window.removeEventListener('rinn-push', pushReady); window.removeEventListener('beforeinstallprompt', offer) }
   }, [load])
   useEffect(() => {
     if (!me) return
@@ -87,13 +106,13 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
   // الإذن ممنوح من قبل: يُجدَّد الاشتراك بصمت عند كل فتح، فلا يضيع تنبيه بسبب اشتراك قديم أو مفتاح تغيّر
   const renewed = useRef(false)
   useEffect(() => {
-    if (!me || byWallet || renewed.current || /RinnApp/.test(navigator.userAgent)) return
+    if (!me || renewed.current || /RinnApp/.test(navigator.userAgent)) return
     renewed.current = true
     void subscribePush(vapid, false).then(async (sub) => {
       if (sub) { await api('/api/me/push', sub); setMe((m) => m && { ...m, pushed: true }) }
       else if (me.pushed) setMe((m) => m && { ...m, pushed: false })
     }).catch(() => {})
-  }, [me, vapid, byWallet])
+  }, [me, vapid])
   const test = async () => {
     setNote('جارٍ الإرسال…')
     try {
@@ -110,18 +129,20 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
           e.preventDefault(); setBusy(true); setNote('')
           // التسجيل ضغطة من العميل، فيُطلب إذن التنبيهات معها مباشرة
           try {
+            signing.current = true
             setMe(await api<Me>('/api/me', { phone: phoneNo })); setRegister(false)
-            if (!inSafari && !byWallet) await arm()
-            // أندرويد: تُفتح شاشة الإضافة إلى محفظة Google مباشرة، فلا يبقى للعميل إلا ضغطة «إضافة»
-            if (google && !apple) location.assign('/api/me/google')
-            // آيفون: تُفتح نافذة الإضافة إلى محفظة أبل مباشرة
-            if (appleWallet && /iPhone|iPad|iPod/.test(navigator.userAgent)) location.assign('/api/me/apple')
+            // الطلب يُربط أولًا، فلا يضيع ربطه لو تأخر العميل في جواب «السماح»
+            const o = new URLSearchParams(location.search).get('o') ?? ''
+            if (/^[\w-]{10,80}$/.test(o)) await api(`/api/o/${o}/claim`, {}).catch(() => {})
+            if (!inSafari) await arm()
+            signing.current = false
+            void load()
           }
-          catch (err) { setNote(err instanceof ApiError ? err.message : 'تعذّر التسجيل، حاول مرة أخرى.') }
+          catch (err) { signing.current = false; setNote(err instanceof ApiError ? err.message : 'تعذّر التسجيل، حاول مرة أخرى.') }
           setBusy(false)
         }}>
           <h1>سجّل مرة واحدة</h1>
-          <p>اكتب رقم جوالك لتحصل على رمزك الثابت. تعرضه للكاشير في أي محل، ويرنّ جوالك عند جاهزية طلبك.</p>
+          <p>اكتب رقم جوالك، ثم اضغط «سماح» إذا سألك الجوال. بعدها أغلق كل شيء، ويصلك تنبيه بصوت عند جاهزية طلبك.</p>
           <label>رقم الجوال
             <input type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05xxxxxxxx" maxLength={16} required
               value={phoneNo} onChange={(e) => setPhoneNo(e.target.value)} /></label>
@@ -156,10 +177,8 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
             <span>طلب {o.label} من {o.shop}</span>
           </a>
         ))}
-        {me && google && !apple && !me.wallet && <a className="btn go" href="/api/me/google">ثبّت البطاقة في محفظة Google</a>}
-        {me?.wallet && <p className="hint">بطاقتك في محفظة Google ✓ اعرضها للكاشير، وعليها يصلك تنبيه الجاهزية.</p>}
         {me && appleWallet && apple && <a className="btn go" href="/api/me/apple">أضف البطاقة إلى محفظة Apple</a>}
-        {me && inSafari && !byWallet && (
+        {me && inSafari && (
           <div className="steps">
             <b>ليصلك التنبيه والجوال مقفل</b>
             <ol>
@@ -170,26 +189,20 @@ export default function MyCode({ google, appleWallet, vapid, phone }: { google: 
             <small>مرة واحدة فقط. يحتاج آيفون بنظام 16.4 أو أحدث.</small>
           </div>
         )}
-        {me && !byWallet && !inSafari && !inApp && !me.pushed && <button className="btn go" onClick={arm}>فعّل التنبيهات</button>}
-        {me?.pushed && !byWallet && <p className="hint">التنبيهات مفعّلة ✓ يصلك التنبيه حتى والتطبيق مغلق.</p>}
-        {me && !inApp && !inSafari && (byWallet ? me.wallet : me.pushed) && <button className="btn quiet" onClick={test}>جرّب التنبيه والجوال مقفل</button>}
+        {me && !inSafari && !inApp && !me.pushed && <button className="btn go" onClick={arm}>فعّل التنبيهات</button>}
+        {me?.pushed && <p className="hint">التنبيهات مفعّلة ✓ أغلق كل شيء، ويصلك التنبيه عند جاهزية طلبك.</p>}
+        {me?.pushed && !inApp && !inSafari && <button className="btn quiet" onClick={test}>جرّب التنبيه والجوال مقفل</button>}
         {me && inApp && !me.pushed && <p className="warn">الإشعارات متوقفة لهذا التطبيق. فعّلها من إعدادات الآيفون ليصلك تنبيه الجاهزية.</p>}
-        {me && !byWallet && !inSafari && !inApp && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء والتطبيق مغلق.</p>}
-        {me && byWallet && !apple && !me.wallet && <p className="warn">أضف البطاقة إلى المحفظة ليصلك تنبيه جاهزية طلبك.</p>}
+        {me && !inSafari && !inApp && !me.pushed && <p className="warn">التنبيهات غير مفعّلة: لن يصلك شيء بعد إغلاق الصفحة.</p>}
         {note && <p className="hint" role="status">{note}</p>}
         {me?.last && !inApp && (() => { const r = report(me.last); return (
           <details className="install">
             <summary>نتيجة آخر إرسال</summary>
             <p>{me.last.kind === 'test' ? 'تجربة' : 'طلب'}، {new Date(me.last.at).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}.</p>
-            {!byWallet && <p>المتصفح: {r.web}</p>}
-            {!apple && <p>محفظة Google: {r.wallet}</p>}
-            {me.last.wallet === 'ok' && !apple && <p>قُبل ولم يظهر على جوالك؟ المانع من الجوال: في إعدادات الجوال، التطبيقات، ثم محفظة Google (Google Wallet)، شغّل الإشعارات، واجعل البطارية «غير مقيّدة»، واسمح بالتشغيل التلقائي إن وُجد.</p>}
+            <p>التنبيه المباشر: {r.web}</p>
+            {me.last.wallet !== null && <p>محفظة Google: {r.wallet}</p>}
+            {r.accepted && !apple && <p>قُبل ولم يظهر على جوالك؟ المانع من الجوال: في إعدادات الجوال، التطبيقات، ثم Chrome، شغّل الإشعارات، واجعل البطارية «غير مقيّدة»، واسمح بالتشغيل التلقائي إن وُجد.</p>}
           </details>) })()}
-        {!byWallet && !inSafari && !inApp && <details className="install">
-          <summary>احفظ الرمز على الشاشة الرئيسية</summary>
-          <p>{apple ? 'اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية». يفتح رمزك بضغطة، ومنها تفعّل التنبيهات.'
-            : 'افتح قائمة المتصفح ثم «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق». يفتح رمزك بضغطة.'}</p>
-        </details>}
       </div>
       <footer className="by">
         <span>مقدم الخدمة <b>رِنّ RINN</b></span>

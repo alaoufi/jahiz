@@ -42,18 +42,21 @@ export async function syncCustomer(orderId: string, alert: boolean) {
       'select cu.device_id from cards c join customers cu on cu.device_id = c.device_id where c.id = ?1', [order.card_id])
     if (who) await syncAppleMe(who.device_id)
   }
+  const web = alert ? pushWeb(order.card_id, done ? { title, body, url, tag: orderId } : { title, body, url, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : Promise.resolve(null)
+  // التنبيه المباشر هو الأساس وبلا حد. المحفظة احتياط لمن لم يصله، لأن قوقل تحدّها بثلاثة في اليوم
+  const reached = (await web.catch(() => null))?.some((r) => r === 200 || r === 201) ?? false
   const results = await Promise.allSettled([
     ringIt(), apple(), appleMe(),
-    alert ? pushWeb(order.card_id, done ? { title, body, url, tag: orderId } : { title, body, url, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : null,
+    web,
     import('./apple-wallet').then(({ appleEnabled, syncApple }) => (appleEnabled() ? syncApple(order.card_id!) : null)),
     googleEnabled()
       ? import('./google-wallet').then(({ syncGoogle }) =>
-        syncGoogle(order.card_id!, alert && !done ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
+        syncGoogle(order.card_id!, alert && !done && !reached ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
       : null,
     // بطاقة رمز العميل الثابت (إن حفظها في محفظته) تعرض الطلب نفسه ويصلها التنبيه
     googleEnabled() && me
       ? import('./google-wallet').then(({ syncGoogleMe }) =>
-        syncGoogleMe(me.device_id, me.code, alert && !done ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
+        syncGoogleMe(me.device_id, me.code, alert && !done && !reached ? { id: `${orderId}-${order.remind_count}`, title, body } : undefined))
       : null,
   ])
   if (alert) {
@@ -63,7 +66,7 @@ export async function syncCustomer(orderId: string, alert: boolean) {
       at: Date.now(), kind: 'order',
       web: web.status === 'fulfilled' ? (web.value as (number | string)[] | null) ?? [] : [String(web.reason?.message)],
       // رسالة ما بعد الاستلام لا تُرسل للمحفظة (حدها 3 في اليوم)
-      wallet: !me || done ? null : wallet.status === 'fulfilled' ? wallet.value as string : String(wallet.reason?.message),
+      wallet: !me || done || reached ? null : wallet.status === 'fulfilled' ? wallet.value as string : String(wallet.reason?.message),
     })
   }
   for (const r of results) if (r.status === 'rejected') console.error('notify channel failed', r.reason?.message)
