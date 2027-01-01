@@ -14,6 +14,10 @@ export async function api<T = any>(url: string, data?: unknown, keepalive = fals
   return out
 }
 
+/** الآيفون داخل سفاري (لا من أيقونة الشاشة الرئيسية ولا من تطبيق رِنّ): أبل تمنع التنبيهات هنا */
+export const iosSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !/RinnApp/.test(navigator.userAgent)
+  && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true)
+
 const b64 = (v: string) => Uint8Array.from(atob(v.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 /** اشتراك تنبيهات المتصفح بمفتاح الخادم الحالي. اشتراك قديم بمفتاح آخر يُستبدل، وإلا يرفض المتصفح الاشتراك الجديد بصمت.
  *  يرجع null إن كان المتصفح لا يدعم التنبيهات أو لم يُسمح بها. ask=false لا يطلب الإذن (للتجديد الصامت) */

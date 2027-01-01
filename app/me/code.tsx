@@ -2,7 +2,7 @@
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Delivery } from '@/lib/delivery'
-import { ApiError, api, subscribePush } from '../client'
+import { ApiError, api, iosSafari, subscribePush } from '../client'
 
 /** نتيجة آخر إرسال بكلمات مفهومة: هل قبله المزود؟ إن قبله ولم يظهر فالمانع في الجوال */
 function report(d: Delivery) {
@@ -12,9 +12,6 @@ function report(d: Delivery) {
     : /quota/i.test(d.wallet) ? 'تجاوز حد قوقل (3 في اليوم)' : `رُفض (${d.wallet})`
   return { web, wallet, accepted: d.web.some(ok) }
 }
-/** الآيفون داخل سفاري (لا من أيقونة الشاشة الرئيسية ولا من تطبيق رِنّ): أبل تمنع التنبيهات هنا */
-const iosSafari = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !/RinnApp/.test(navigator.userAgent)
-  && !(matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true)
 type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; last: Delivery | null; orders: { token: string; label: string; status: string; shop: string }[] }
 
 /** رمز العميل الثابت: يعرضه للكاشير بعد الدفع في أي محل، فيُربط طلبه به ويصله التنبيه */
@@ -46,16 +43,14 @@ export default function MyCode({ appleWallet, vapid, phone }: { appleWallet: boo
       if (next.register) return setRegister(true)
       if (signing.current) return
       setRegister(false); setMe(next)
-      const stay = iosSafari() && !next.pushed // تبقى خطوات الآيفون أمامه، والطلب يظهر تحتها
       // مسح رمز الطلب من شاشة الكاشير: يُربط الطلب به فورًا
       const o = new URLSearchParams(location.search).get('o') ?? ''
       if (/^[\w-]{10,80}$/.test(o) && !claimed.current) {
         claimed.current = true
         await api(`/api/o/${o}/claim`, {}).catch(() => {})
         sessionStorage.setItem(`rinn-seen-${o}`, '1')
-        if (!stay) return location.replace(`/o/${o}`)
+        return location.replace(`/o/${o}`)
       }
-      if (stay) return
       // طلب جديد رُبط بالرمز: تُفتح صفحته مرة واحدة ليرى العميل رقمه ويرنّ جواله عند الجاهزية
       const fresh = next.orders.find((o) => !sessionStorage.getItem(`rinn-seen-${o.token}`))
       if (fresh) { sessionStorage.setItem(`rinn-seen-${fresh.token}`, '1'); location.assign(`/o/${fresh.token}`) }
@@ -180,7 +175,7 @@ export default function MyCode({ appleWallet, vapid, phone }: { appleWallet: boo
         {me && appleWallet && apple && <a className="btn go" href="/api/me/apple">أضف البطاقة إلى محفظة Apple</a>}
         {me && inSafari && (
           <div className="steps">
-            <b>ليصلك التنبيه والجوال مقفل</b>
+            <b>اختياري: تنبيه دائم على الآيفون</b>
             <ol>
               <li>اضغط زر المشاركة <span className="share" aria-label="زر المشاركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg></span> أسفل سفاري.</li>
               <li>اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</li>

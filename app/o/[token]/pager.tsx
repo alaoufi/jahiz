@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CustomerView } from '@/lib/customer'
-import { ApiError, api, subscribePush } from '../../client'
+import { ApiError, api, iosSafari, subscribePush } from '../../client'
+import { type Keeper, createKeeper } from '../../keeper'
 
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
@@ -13,12 +14,24 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const [armed, setArmed] = useState(false)
   const [note, setNote] = useState('')
   const [receiving, setReceiving] = useState(false)
+  const [ringing, setRinging] = useState(false)
   const [closed, setClosed] = useState(false)
   const [apple, setApple] = useState(true)
   const audio = useRef<AudioContext | null>(null)
   const heard = useRef(initial.status === 'ready' ? initial.reminds : -1)
   const [installable, setInstallable] = useState(false)
   const live = o.status === 'preparing' || o.status === 'ready'
+  /** الآيفون في سفاري: انتظار بالصوت يبقي الصفحة حية والشاشة مقفلة */
+  const [waiting, setWaiting] = useState<'no' | 'on' | 'cut'>('no')
+  const [safari, setSafari] = useState(false)
+  const keeper = useRef<Keeper | null>(null)
+  const poll = useCallback(() => api<CustomerView>(`/api/o/${token}`)
+    .then((v) => { setO(v); setOffline(false) }, () => setOffline(true)), [token])
+  const waitBySound = async () => {
+    keeper.current ??= createKeeper({ tick: () => void poll(), stopped: () => setWaiting('cut'), mute: () => setRinging(false) })
+    keeper.current.label(`طلب ${o.number}: قيد التحضير`, o.shop)
+    try { await keeper.current.wait(); setWaiting('on') } catch { setWaiting('cut') }
+  }
 
   /** أعلى رنّة يسمح بها المتصفح: نغمات حادة في النطاق الذي تُبرزه سماعة الجوال (2–3 كيلوهرتز)،
    *  كل نغمة بموجتين مربعتين، عبر ضاغط يرفع الصوت لأقصاه دون تشويش، مع اهتزاز طويل */
@@ -54,19 +67,27 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   }, [])
 
   /** يكرر الرنّة بلا فواصل تقريبًا حتى يوقفها العميل أو يستلم، وبحد أقصى دقيقتان */
-  const [ringing, setRinging] = useState(false)
   useEffect(() => {
     if (!ringing) return
+    if (keeper.current) {
+      const k = keeper.current
+      k.label(`${o.readyText} ✅ طلب ${o.number}`, o.shop)
+      void k.ring().then(() => setWaiting('on'), () => setWaiting('cut'))
+      const stop = setTimeout(() => setRinging(false), 120_000)
+      return () => { clearTimeout(stop); k.hush() }
+    }
     chime()
     const t = setInterval(chime, 2100)
     const stop = setTimeout(() => setRinging(false), 120_000)
     return () => { clearInterval(t); clearTimeout(stop); navigator.vibrate?.(0) }
-  }, [ringing, chime])
+  }, [ringing, chime]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!live) { keeper.current?.end(); keeper.current = null; setWaiting('no') } }, [live])
 
   useEffect(() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
     setApple(ios)
     // سفاري على آيفون يوفر التنبيهات فقط بعد إضافة الصفحة إلى الشاشة الرئيسية
+    setSafari(iosSafari())
     setInstallable(ios && !('PushManager' in window))
     api<CustomerView>(`/api/o/${token}/claim`, {}).then(setO, () => setOffline(true))
   }, [token])
@@ -82,8 +103,6 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
 
   useEffect(() => {
     if (!live) return
-    const poll = () => api<CustomerView>(`/api/o/${token}`)
-      .then((v) => { setO(v); setOffline(false) }, () => setOffline(true))
     const t = setInterval(poll, 3000)
     const seen = () => { if (!document.hidden) void poll() }
     document.addEventListener('visibilitychange', seen)
@@ -94,7 +113,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       clearInterval(t); document.removeEventListener('visibilitychange', seen)
       navigator.serviceWorker?.removeEventListener('message', woke)
     }
-  }, [token, live])
+  }, [poll, live])
 
   useEffect(() => {
     if (o.status === 'ready' && o.reminds > heard.current) { heard.current = o.reminds; setRinging(true) }
@@ -201,10 +220,17 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       )}
       <div className="panel">
         {offline && live && <p role="alert"><b>انقطع الاتصال، نحاول من جديد.</b></p>}
-        {o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
+        {safari && o.status === 'preparing' && waiting !== 'on' && <>
+          {waiting === 'cut' && <p className="warn">توقف الانتظار (مكالمة أو صوت من تطبيق آخر). اضغط لتكمل.</p>}
+          <button className="btn go" onClick={waitBySound}>نبّهني والجوال مقفل</button>
+        </>}
+        {safari && o.status === 'preparing' && waiting === 'on' && (
+          <p role="status"><b>ننتظر طلبك ✓</b> أقفل الجوال وسيرنّ عند الجاهزية. ارفع الصوت، ولا تغلق سفاري نهائيًا، ولا تشغّل صوتًا من تطبيق آخر.</p>
+        )}
+        {!safari && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
         {o.status === 'preparing' && note && <p role="status">{note}</p>}
         {o.status === 'preparing' && o.pushed && !note && <p role="status">التنبيه مفعّل على جوالك.</p>}
-        {o.status === 'preparing' && o.mine && installable && !o.pushed && (
+        {o.status === 'preparing' && o.mine && installable && !safari && !o.pushed && (
           <details className="install">
             <summary>تنبيه والشاشة مقفلة على آيفون</summary>
             <ol>
