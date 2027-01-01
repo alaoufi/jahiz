@@ -113,6 +113,7 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
               value={phoneNo} onChange={(e) => setPhoneNo(e.target.value)} /></label>
           {note && <p className="hint" role="alert">{note}</p>}
           <button className="btn go" disabled={busy || !phoneNo.trim()}>احصل على رمزي</button>
+          <small className="terms">بالتسجيل توافق على <a href="/privacy">سياسة الخصوصية</a>.</small>
         </form>
         <footer className="by">
           <span>مقدم الخدمة <b>رِنّ RINN</b></span>

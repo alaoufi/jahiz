@@ -647,3 +647,14 @@ ul.arch .del svg { width: 17px; height: 17px; }
 /* نماذج متتالية داخل قسم واحد */
 .fold .in > form { display: grid; gap: 10px; }
 .fold .in > form + form { margin-top: 6px; padding-top: 12px; border-top: 1.5px dashed var(--line); }
+
+/* صفحات نصية: سياسة الخصوصية */
+.legal { min-height: 100dvh; background: var(--paper); padding: 24px 16px 48px; }
+.legal article { max-width: 640px; margin: 0 auto; background: #fff; border-radius: var(--r-l); box-shadow: var(--shadow); padding: clamp(18px, 4vw, 32px); display: grid; gap: 12px; line-height: 1.9; }
+.legal h1 { font-size: var(--f-2xl); color: var(--ink); }
+.legal h2 { font-size: var(--f-l); color: var(--ink); margin-top: 8px; }
+.legal .lead, .legal .by { color: var(--soft); }
+.legal ul { padding-inline-start: 22px; display: grid; gap: 4px; }
+.legal a { color: var(--go-deep); font-weight: 600; }
+.signup .terms { color: var(--soft); font-size: var(--f-xs); text-align: center; }
+.signup .terms a { color: var(--go-deep); }
