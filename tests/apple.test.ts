@@ -60,3 +60,80 @@ test('بطاقة أبل: الملفات، والبصمات، والتوقيع، 
   expect(near.locations).toEqual([{ latitude: 24.7, longitude: 46.6, relevantText: 'أهلًا بك في بخاري 👋' }])
   expect(near.maxDistance).toBe(150)
 })
+
+test('بطاقة العميل الثابتة في محفظة أبل: وجه ثابت، وسطر الطلب يتغير ليظهر الإشعار', async () => {
+  await q(`insert into shops (id, slug, name, password_hash) values ('am', 'am', 'مطعم بخاري', 'x')`)
+  const shop = (await s.getShop('am'))!
+  const me = await s.customerFor('dev-apple', Date.now(), '0551234567')
+  const serial = apple.meSerial(me.code)
+  expect(apple.isMeSerial(serial)).toBe(true); expect(apple.isMeSerial('11111111-1111-4111-8111-111111111111')).toBe(false)
+  expect((await apple.meBySerial(serial))?.device_id).toBe('dev-apple')
+  expect(await apple.meBySerial('me-unknown-code')).toBeNull()
+
+  const read = async () => {
+    const files = unzipSync(await apple.buildMePass('dev-apple', me.code))
+    expect(Object.keys(files).sort()).toEqual(['icon.png', 'icon@2x.png', 'logo.png', 'logo@2x.png', 'manifest.json', 'pass.json', 'signature'])
+    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']))
+    expect(manifest['pass.json']).toBe(createHash('sha1').update(files['pass.json']).digest('hex'))
+    return JSON.parse(new TextDecoder().decode(files['pass.json']))
+  }
+  const idle = await read()
+  expect(idle).toMatchObject({ serialNumber: serial, organizationName: 'رِنّ RINN', authenticationToken: apple.passAuth(serial),
+    webServiceURL: 'https://example.test/api/apple', backgroundColor: 'rgb(22, 48, 43)' })
+  expect(idle.barcodes[0].message).toBe(me.code) // الرمز نفسه الذي يمسحه الكاشير
+  expect(idle.storeCard.primaryFields[0].value).toBe('بطاقة رِنّ')
+  expect(idle.storeCard.secondaryFields[0].value).toBe('لا يوجد طلب حالي')
+
+  const o = await s.createOrder(shop, Date.now(), '145'); await s.linkCustomer(shop.id, o.id, me.code)
+  const prep = await read()
+  await s.act(shop.id, o.id, 'ready')
+  const ready = await read()
+  await s.act(shop.id, o.id, 'remind')
+  const again = await read()
+  // الوجه ثابت في كل الحالات
+  for (const p of [prep, ready, again]) {
+    expect(p.storeCard.primaryFields).toEqual(idle.storeCard.primaryFields)
+    expect(p.backgroundColor).toBe(idle.backgroundColor); expect(p.barcodes).toEqual(idle.barcodes)
+  }
+  const line = (p: { storeCard: { secondaryFields: { label: string; value: string; changeMessage: string }[] } }) => p.storeCard.secondaryFields[0]
+  expect(line(ready)).toMatchObject({ label: 'طلب 145 من مطعم بخاري', changeMessage: 'مطعم بخاري، طلب 145: %@' })
+  expect(line(ready).value).toContain('جاهز')
+  // كل تغيير في الحالة يغيّر النص، وإلا لا يظهر إشعار
+  expect(new Set([line(idle).value, line(prep).value, line(ready).value, line(again).value]).size).toBe(4)
+
+  expect((await apple.meBySerial(serial))!.apple_updated).toBe(0)
+  await q(`insert into apple_me_regs (device, customer, push_token) values ('lib1', 'dev-apple', 'abcdef0123')`)
+  await apple.syncAppleMe('dev-apple')
+  expect((await apple.meBySerial(serial))!.apple_updated).toBeGreaterThan(0)
+  expect(apple.validAuth(`ApplePass ${apple.passAuth(serial)}`, serial)).toBe(true)
+  expect(apple.validAuth(`ApplePass ${apple.passAuth('me-other')}`, serial)).toBe(false)
+})
+
+test('خدمة محفظة أبل لبطاقة العميل: تسجيل الجهاز، وقائمة المتغيّر، وتنزيل النسخة الجديدة', async () => {
+  const reg = await import('../app/api/apple/v1/devices/[device]/registrations/[passType]/[serial]/route')
+  const list = await import('../app/api/apple/v1/devices/[device]/registrations/[passType]/route')
+  const pass = await import('../app/api/apple/v1/passes/[passType]/[serial]/route')
+  const me = await s.customerFor('dev-ws', Date.now(), '0559998887')
+  const serial = apple.meSerial(me.code), auth = { authorization: `ApplePass ${apple.passAuth(serial)}` }
+  const P = (extra: object) => ({ params: Promise.resolve({ device: 'iphone-lib-1', passType: 'pass.test.rinn', serial, ...extra }) })
+  const post = (headers: Record<string, string>) => reg.POST(new Request('https://x/', { method: 'POST', headers, body: JSON.stringify({ pushToken: 'ab12cd34ef' }) }), P({}))
+  expect((await post({})).status).toBe(401) // بلا رمز البطاقة
+  expect((await post(auth)).status).toBe(201)
+  expect((await post(auth)).status).toBe(200)
+  expect((await q(`select push_token from apple_me_regs where customer = 'dev-ws'`)).length).toBe(1)
+
+  const changed = () => list.GET(new Request('https://x/?passesUpdatedSince=0'), P({}) as never)
+  expect((await changed()).status).toBe(204) // لم تتغير بعد
+  await apple.syncAppleMe('dev-ws')
+  const body = await (await changed()).json() as { serialNumbers: string[] }
+  expect(body.serialNumbers).toEqual([serial])
+
+  expect((await pass.GET(new Request('https://x/'), P({}) as never)).status).toBe(401)
+  const got = await pass.GET(new Request('https://x/', { headers: auth }), P({}) as never)
+  expect(got.status).toBe(200); expect(got.headers.get('content-type')).toBe('application/vnd.apple.pkpass')
+  const fresh = await pass.GET(new Request('https://x/', { headers: { ...auth, 'if-modified-since': new Date(Date.now() + 5000).toUTCString() } }), P({}) as never)
+  expect(fresh.status).toBe(304)
+
+  expect((await reg.DELETE(new Request('https://x/', { method: 'DELETE', headers: auth }), P({}))).status).toBe(200)
+  expect((await q(`select 1 from apple_me_regs where customer = 'dev-ws'`)).length).toBe(0)
+})

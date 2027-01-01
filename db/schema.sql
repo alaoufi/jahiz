@@ -114,6 +114,7 @@ create table if not exists customers (
   device_id text primary key,
   code text not null unique,
   phone text check (phone is null or length(phone) between 9 and 16),
+  apple_updated integer not null default 0,
   google_saved integer not null default 0,
   created_at integer not null
 );
@@ -124,3 +125,10 @@ create table if not exists customer_subs (
   auth text not null
 );
 create index if not exists customer_subs_device_idx on customer_subs (device_id);
+create table if not exists apple_me_regs (
+  device text not null,
+  customer text not null references customers(device_id) on delete cascade,
+  push_token text not null,
+  primary key (device, customer)
+);
+create index if not exists apple_me_regs_customer_idx on apple_me_regs (customer);

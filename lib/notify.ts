@@ -33,8 +33,16 @@ export async function syncCustomer(orderId: string, alert: boolean) {
     const [who] = await q<{ device_id: string }>('select device_id from cards where id = ?1', [order.card_id])
     if (who) await (await import('./apns')).pushApple(who.device_id, { title, body, url, tag: orderId })
   }
+  // بطاقة العميل الثابتة في محفظة أبل: تتحدث مع كل تغيير، وتغيّر سطر الطلب يُظهر الإشعار
+  const appleMe = async () => {
+    const { appleEnabled, syncAppleMe } = await import('./apple-wallet')
+    if (!appleEnabled()) return
+    const [who] = await q<{ device_id: string }>(
+      'select cu.device_id from cards c join customers cu on cu.device_id = c.device_id where c.id = ?1', [order.card_id])
+    if (who) await syncAppleMe(who.device_id)
+  }
   const results = await Promise.allSettled([
-    ringIt(), apple(),
+    ringIt(), apple(), appleMe(),
     alert ? pushWeb(order.card_id, done ? { title, body, url, tag: orderId } : { title, body, url, tag: orderId, done: `${appUrl()}/api/o/${token}/received` }) : null,
     import('./apple-wallet').then(({ appleEnabled, syncApple }) => (appleEnabled() ? syncApple(order.card_id!) : null)),
     googleEnabled()

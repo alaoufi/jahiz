@@ -6,7 +6,7 @@ import { ApiError, api, subscribePush } from '../client'
 type Me = { uses: number; vip: boolean; code: string; key: string; pushed: boolean; wallet: boolean; orders: { token: string; label: string; status: string; shop: string }[] }
 
 /** رمز العميل الثابت: يعرضه للكاشير بعد الدفع في أي محل، فيُربط طلبه به ويصله التنبيه */
-export default function MyCode({ google, vapid, phone }: { google: boolean; vapid: string; phone: string }) {
+export default function MyCode({ google, appleWallet, vapid, phone }: { google: boolean; appleWallet: boolean; vapid: string; phone: string }) {
   const [me, setMe] = useState<Me | null>(null)
   const [register, setRegister] = useState(false)
   const [phoneNo, setPhoneNo] = useState('')
@@ -102,6 +102,8 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
             if (!inSafari) await arm()
             // أندرويد: تُفتح شاشة الإضافة إلى محفظة Google مباشرة، فلا يبقى للعميل إلا ضغطة «إضافة»
             if (google && !apple) location.assign('/api/me/google')
+            // آيفون: تُفتح نافذة الإضافة إلى محفظة أبل مباشرة
+            if (appleWallet && /iPhone|iPad|iPod/.test(navigator.userAgent)) location.assign('/api/me/apple')
           }
           catch (err) { setNote(err instanceof ApiError ? err.message : 'تعذّر التسجيل، حاول مرة أخرى.') }
           setBusy(false)
@@ -144,6 +146,7 @@ export default function MyCode({ google, vapid, phone }: { google: boolean; vapi
         ))}
         {me && google && !apple && !me.wallet && <a className="btn go" href="/api/me/google">ثبّت البطاقة في محفظة Google</a>}
         {me?.wallet && <p className="hint">بطاقتك في محفظة Google: اعرض رمزها للكاشير.</p>}
+        {me && appleWallet && apple && <a className="btn go" href="/api/me/apple">أضف البطاقة إلى محفظة Apple</a>}
         {me && inSafari && (
           <div className="steps">
             <b>ليصلك التنبيه والجوال مقفل</b>

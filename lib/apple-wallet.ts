@@ -6,7 +6,7 @@ import { q } from './db'
 import { appUrl } from './env'
 import { adminKey } from './keys'
 import { head } from './google-wallet'
-import { getCard, getLogo, latestOrder, orgPlaces } from './store'
+import { getCard, getLogo, latestForDevice, latestOrder, orgPlaces } from './store'
 
 // شهادة أبل الوسيطة (Apple WWDR G4، عامة، صالحة حتى 2030-12-10). تُرفق مع كل توقيع.
 const WWDR = `-----BEGIN CERTIFICATE-----
@@ -113,19 +113,65 @@ function sign(manifest: Uint8Array) {
   return forge.util.binary.raw.decode(forge.asn1.toDer(p7.toAsn1()).getBytes())
 }
 
-/** ملف .pkpass: صور البطاقة ووصفها وقائمة بصماتها وتوقيعها، في ملف zip واحد */
-export async function buildPass(cardId: string) {
-  const png = await iconPng()
-  const card = (await getCard(cardId))!
-  const shopLogo = await getLogo(card.shop_id)
-  const logo = shopLogo ? new Uint8Array(Buffer.from(shopLogo.slice(shopLogo.indexOf(',') + 1), 'base64')) : png
+/** يجمع ملف .pkpass: وصف البطاقة وصورها وقائمة بصماتها وتوقيعها، في ملف zip واحد */
+function pack(json: object, png: Uint8Array, logo: Uint8Array) {
   const files: Record<string, Uint8Array> = {
-    'pass.json': new TextEncoder().encode(JSON.stringify(await passJson(cardId))),
+    'pass.json': new TextEncoder().encode(JSON.stringify(json)),
     'icon.png': png, 'icon@2x.png': png, 'logo.png': logo, 'logo@2x.png': logo,
   }
   const manifest = new TextEncoder().encode(JSON.stringify(Object.fromEntries(
     Object.entries(files).map(([name, data]) => [name, createHash('sha1').update(data).digest('hex')]))))
   return zipSync({ ...files, 'manifest.json': manifest, signature: sign(manifest) }, { level: 0 })
+}
+
+/** بطاقة المحل القديمة (بطاقة لكل منشأة) */
+export async function buildPass(cardId: string) {
+  const png = await iconPng()
+  const card = (await getCard(cardId))!
+  const shopLogo = await getLogo(card.shop_id)
+  const logo = shopLogo ? new Uint8Array(Buffer.from(shopLogo.slice(shopLogo.indexOf(',') + 1), 'base64')) : png
+  return pack(await passJson(cardId), png, logo)
+}
+
+/** بطاقة العميل الثابتة: بطاقة واحدة لكل المحلات مثل بطاقة الصراف. رقمها التسلسلي من رمز العميل */
+const ME = 'me-'
+export const meSerial = (code: string) => `${ME}${code}`
+export const isMeSerial = (serial: string) => serial.startsWith(ME) && /^[\w-]{8,80}$/.test(serial)
+export async function meBySerial(serial: string) {
+  if (!isMeSerial(serial)) return null
+  return (await q<{ device_id: string; code: string; apple_updated: number }>(
+    'select device_id, code, apple_updated from customers where code = ?1', [serial.slice(ME.length)]))[0] ?? null
+}
+
+async function meJson(deviceId: string, code: string) {
+  const order = await latestForDevice(deviceId)
+  const current = order && (order.status === 'preparing' || order.status === 'ready') ? order : null
+  // وجه البطاقة ثابت. سطر الطلب وحده يتغير، وتغيّره هو ما يُظهر الإشعار على شاشة القفل.
+  // التذكير يغيّر النص ليظهر إشعار جديد
+  const state = current ? head(current.status, current) + (current.status === 'ready' && current.remind_count ? ` (تذكير ${current.remind_count})` : '') : 'لا يوجد طلب حالي'
+  return {
+    formatVersion: 1,
+    passTypeIdentifier: passType(), teamIdentifier: process.env.APPLE_TEAM_ID!, serialNumber: meSerial(code),
+    organizationName: 'رِنّ RINN', description: 'بطاقة رِنّ', logoText: 'رِنّ RINN',
+    backgroundColor: hex('#16302B'), foregroundColor: 'rgb(255, 255, 255)', labelColor: 'rgb(200, 232, 216)',
+    webServiceURL: `${appUrl()}/api/apple`, authenticationToken: passAuth(meSerial(code)),
+    storeCard: {
+      primaryFields: [{ key: 'card', label: 'رمزك الثابت في كل المحلات', value: 'بطاقة رِنّ' }],
+      secondaryFields: [{
+        key: 'order', label: current ? `طلب ${current.label} من ${current.shop_name}` : 'طلبك',
+        value: state, changeMessage: current ? `${current.shop_name}، طلب ${current.label}: %@` : '%@',
+      }],
+      backFields: [
+        { key: 'how', label: 'كيف تعمل', value: 'اعرض هذا الرمز للكاشير بعد الدفع في أي محل مشترك. عند جاهزية طلبك تتحدث البطاقة ويظهر إشعار على شاشة القفل.' },
+        { key: 'me', label: 'صفحة رمزي', value: `${appUrl()}/me` },
+      ],
+    },
+    barcodes: [{ format: 'PKBarcodeFormatQR', message: code, messageEncoding: 'iso-8859-1', altText: 'اعرضه للكاشير' }],
+  }
+}
+export async function buildMePass(deviceId: string, code: string) {
+  const png = await iconPng()
+  return pack(await meJson(deviceId, code), png, png)
 }
 
 export const passHeaders = {
@@ -134,22 +180,43 @@ export const passHeaders = {
   'cache-control': 'no-store',
 }
 
-/** يُعلم أجهزة أبل المسجلة أن البطاقة تغيّرت. يعمل فقط إذا رُبطت شهادة APNs بالعامل (APPLE_APNS). */
+/** يوقظ المحفظة على الأجهزة المسجلة لتطلب نسخة البطاقة الجديدة.
+ *  بمفتاح الإشعارات (APNS_KEY) إن أُضيف، وإلا بشهادة مربوطة بالعامل (APPLE_APNS). */
+async function wake(tokens: string[], gone: (token: string) => Promise<unknown>) {
+  if (!tokens.length) return
+  const { apnsConfigured, apnsJwt } = await import('./apns')
+  let send: (url: string, init: RequestInit) => Promise<Response>
+  if (apnsConfigured()) {
+    const jwt = await apnsJwt()
+    send = (url, init) => fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `bearer ${jwt}` }, signal: AbortSignal.timeout(8000) })
+  } else {
+    let bound: { fetch: typeof fetch } | undefined
+    try {
+      const { getCloudflareContext } = await import('@opennextjs/cloudflare')
+      bound = (getCloudflareContext().env as any).APPLE_APNS
+    } catch { /* محليًا لا يوجد ربط */ }
+    if (!bound) return
+    send = (url, init) => bound!.fetch(url, init)
+  }
+  await Promise.allSettled(tokens.map(async (token) => {
+    const res = await send(`https://api.push.apple.com/3/device/${token}`, {
+      method: 'POST', headers: { 'apns-topic': passType(), 'apns-push-type': 'background' }, body: '{}',
+    })
+    if (res.status === 410) await gone(token)
+    else if (!res.ok) console.error('apns failed', res.status, await res.text().catch(() => ''))
+  }))
+}
+
+/** بطاقة المحل القديمة تغيّرت */
 export async function syncApple(cardId: string) {
   await q('update cards set apple_updated = ?2 where id = ?1', [cardId, Date.now()])
   const regs = await q<{ push_token: string }>('select push_token from apple_regs where card_id = ?1', [cardId])
-  if (!regs.length) return
-  let apns: { fetch: typeof fetch } | undefined
-  try {
-    const { getCloudflareContext } = await import('@opennextjs/cloudflare')
-    apns = (getCloudflareContext().env as any).APPLE_APNS
-  } catch { /* محليًا لا يوجد ربط */ }
-  if (!apns) return
-  await Promise.allSettled(regs.map(async ({ push_token }) => {
-    const res = await apns.fetch(`https://api.push.apple.com/3/device/${push_token}`, {
-      method: 'POST', headers: { 'apns-topic': passType(), 'apns-push-type': 'background' }, body: '{}',
-    })
-    if (res.status === 410) await q('delete from apple_regs where push_token = ?1', [push_token])
-    else if (!res.ok) console.error('apns failed', res.status, await res.text().catch(() => ''))
-  }))
+  await wake(regs.map((r) => r.push_token), (t) => q('delete from apple_regs where push_token = ?1', [t]))
+}
+
+/** بطاقة العميل الثابتة تغيّرت: طلب جديد، أو جاهزية، أو تذكير، أو تسليم */
+export async function syncAppleMe(deviceId: string) {
+  await q('update customers set apple_updated = ?2 where device_id = ?1', [deviceId, Date.now()])
+  const regs = await q<{ push_token: string }>('select push_token from apple_me_regs where customer = ?1', [deviceId])
+  await wake(regs.map((r) => r.push_token), (t) => q('delete from apple_me_regs where push_token = ?1', [t]))
 }
