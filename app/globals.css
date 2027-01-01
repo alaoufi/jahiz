@@ -669,3 +669,6 @@ ul.arch .del svg { width: 17px; height: 17px; }
 .pager .once { display: grid; gap: 10px; text-align: start; background: #fff; color: var(--ink); border-radius: 18px; padding: 14px 16px; }
 .pager .once label { display: grid; gap: 2px; }
 .pager .once small { color: var(--soft); font-size: var(--f-xs); }
+
+.sheet { grid-template-columns: minmax(0, 1fr); }
+dialog:focus { outline: 0; }

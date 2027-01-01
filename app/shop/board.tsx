@@ -206,7 +206,8 @@ function Sheet({ o, goal, onClose, act }: {
   const [showQr, setShowQr] = useState(true)
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
-  useEffect(() => { ref.current?.showModal() }, [])
+  // التركيز على النافذة لا على خانة الجوال، حتى لا تغطي لوحة المفاتيح الرمز
+  useEffect(() => { ref.current?.showModal(); ref.current?.focus() }, [])
   useEffect(() => {
     // رمز الطلب: يمسحه العميل فتُفتح صفحة طلبه مباشرة ويُسأل «السماح»، بلا تسجيل
     QRCode.toString(`${location.origin}/o/${o.token}`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setSvg)
@@ -220,7 +221,7 @@ function Sheet({ o, goal, onClose, act }: {
   }, [act])
 
   return (
-    <dialog className="narrow" ref={ref} onClose={onClose} onClick={(e) => { if (outside(e)) ref.current?.close() }} aria-label={`الطلب ${o.label}`}>
+    <dialog className="narrow" tabIndex={-1} ref={ref} onClose={onClose} onClick={(e) => { if (outside(e)) ref.current?.close() }} aria-label={`الطلب ${o.label}`}>
       <div className="sheet">
         <div className="num" style={{ "--n": Math.max(4, o.label.length) } as React.CSSProperties}>{o.label}</div>
         {scan ? <><p><b>امسح رمز العميل من جواله.</b></p><Scanner onCode={linkCard} onError={(m) => { setScan(false); setNote(m) }} /></> : o.linked ? (
