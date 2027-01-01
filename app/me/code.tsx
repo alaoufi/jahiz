@@ -101,7 +101,10 @@ export default function MyCode({ appleWallet, vapid, phone }: { appleWallet: boo
       await api('/api/me/push', sub)
       setMe((m) => m && { ...m, pushed: true })
       setNote('تم. سيصلك تنبيه كل طلب يُربط برمزك، حتى والتطبيق مغلق.')
-    } catch { setNote('تعذّر تفعيل التنبيهات، حاول مرة أخرى.') }
+    } catch (e) {
+      const why = e instanceof ApiError ? e.message : `${(e as Error).name}: ${(e as Error).message}`.slice(0, 160)
+      setNote(`تعذّر تفعيل التنبيهات. السبب: ${why}`)
+    }
   }
   // الإذن ممنوح من قبل: يُجدَّد الاشتراك بصمت عند كل فتح، فلا يضيع تنبيه بسبب اشتراك قديم أو مفتاح تغيّر
   const renewed = useRef(false)

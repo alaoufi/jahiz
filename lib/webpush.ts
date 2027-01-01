@@ -4,7 +4,8 @@ import { appUrl } from './env'
 import { vapidKeys } from './keys'
 
 // نقبل خدمات المتصفحات المعروفة فقط، حتى لا يُستغل الخادم لإرسال طلبات لعناوين عشوائية
-const HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/]
+// jmt17.google.com: عنوان قوقل الثاني، تستخدمه بعض نسخ كروم
+const HOSTS = [/^fcm\.googleapis\.com$/, /^jmt\d{1,4}\.google\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/]
 
 export function validEndpoint(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 1000) return false
@@ -54,6 +55,13 @@ export async function pushDevice(deviceId: string, payload: Payload) {
     `select endpoint, p256dh, auth, 1 as mine from customer_subs where device_id = ?1
      union select p.endpoint, p.p256dh, p.auth, 0 from push_subs p join cards c on c.id = p.card_id where c.device_id = ?1 limit 8`, [deviceId])
   return Promise.all(subs.map((s) => send(s, payload)))
+}
+
+/** سبب رفض الاشتراك بكلمات تفيد في التشخيص: اسم الخدمة فقط، لا الرابط السري */
+export function refused(endpoint: unknown) {
+  let host = 'بلا عنوان'
+  try { host = new URL(String(endpoint)).hostname.slice(0, 80) } catch { /* ليس رابطًا */ }
+  return validEndpoint(endpoint) ? 'مفاتيح الاشتراك غير صالحة.' : `خدمة تنبيهات غير معروفة: ${host}`
 }
 
 /** مفاتيح اشتراك المتصفح: مفتاح عام 65 بايت وسر 16 بايت */

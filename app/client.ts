@@ -32,7 +32,8 @@ export async function subscribePush(vapid: string, ask = true) {
   const had = sub?.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null
   if (sub && (!had || had.length !== want.length || had.some((x, i) => x !== want[i]))) { await sub.unsubscribe(); sub = null }
   // خدمة التنبيهات قد لا ترد (شبكة ضعيفة): لا نعلّق الصفحة بانتظارها
-  sub ??= await Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want }),
-    new Promise<never>((_, no) => setTimeout(() => no(new Error('push timeout')), 10000))])
+  const join = () => Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want }),
+    new Promise<never>((_, no) => setTimeout(() => no(new Error('push timeout')), 15000))])
+  sub ??= await join().catch(async () => { await new Promise((r) => setTimeout(r, 1500)); return join() })
   return sub.toJSON()
 }
