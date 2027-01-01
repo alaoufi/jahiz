@@ -65,6 +65,7 @@ create table if not exists push_subs (
   p256dh text not null,
   auth text not null
 );
+create index if not exists cards_device_idx on cards (device_id);
 create index if not exists push_subs_card_idx on push_subs (card_id);
 create table if not exists apple_regs (
   device text not null,

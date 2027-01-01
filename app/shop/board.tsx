@@ -46,12 +46,14 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
       return false
     }
   }, [])
+  const busyBoard = orders.length > 0
   const act = useCallback((id: string, data: object, keepalive = false) =>
     api(`/api/shop/orders/${id}`, data, keepalive), [])
 
   useEffect(() => {
     const refresh = () => { if (!document.hidden) void run(async () => {}) }
-    const poll = setInterval(refresh, 6000)
+    // كل شيء يفعله الكاشير يحدّث الشاشة فورًا. السؤال الدوري لما يأتي من العميل أو من جهاز آخر
+    const poll = setInterval(refresh, busyBoard ? 8000 : 30000)
     // إذا أُغلقت الشاشة أثناء مهلة التراجع، نرسل التنبيه فورًا بدل أن يضيع
     const flush = () => {
       for (const [id, t] of timers.current) { clearTimeout(t); void act(id, { action: 'ready' }, true).catch(() => {}) }
@@ -66,7 +68,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
       removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [run, act])
+  }, [run, act, busyBoard])
 
   const stopSending = (id: string) => {
     clearTimeout(timers.current.get(id))

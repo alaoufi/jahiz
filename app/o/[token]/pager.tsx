@@ -103,7 +103,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
 
   useEffect(() => {
     if (!live) return
-    const t = setInterval(poll, 3000)
+    // من فعّل التنبيه يوقظه الإشعار نفسه، فيكفي سؤال متباعد. وغيره يسأل كل 5 ثوانٍ وصفحته ظاهرة أو تنتظر بالصوت
+    const t = setInterval(() => { if (!document.hidden || keeper.current) void poll() }, o.pushed ? 30000 : 5000)
     const seen = () => { if (!document.hidden) void poll() }
     document.addEventListener('visibilitychange', seen)
     // الإشعار يوقظ الصفحة فورًا بدل انتظار التحديث الدوري
@@ -113,7 +114,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       clearInterval(t); document.removeEventListener('visibilitychange', seen)
       navigator.serviceWorker?.removeEventListener('message', woke)
     }
-  }, [poll, live])
+  }, [poll, live, o.pushed])
 
   useEffect(() => {
     if (o.status === 'ready' && o.reminds > heard.current) { heard.current = o.reminds; setRinging(true) }

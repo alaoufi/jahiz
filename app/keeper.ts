@@ -26,7 +26,7 @@ export function createKeeper(h: { tick: () => void; stopped: () => void; mute: (
   const el = new Audio(), urls = { quiet: quiet(), loud: loud() }
   let mode: 'off' | 'quiet' | 'loud' = 'off', last = 0
   el.loop = true
-  el.addEventListener('timeupdate', () => { if (Date.now() - last > 3000) { last = Date.now(); h.tick() } })
+  el.addEventListener('timeupdate', () => { if (Date.now() - last > 5000) { last = Date.now(); h.tick() } })
   const play = async (next: 'quiet' | 'loud') => {
     if (mode !== next) { mode = next; el.src = urls[next] }
     await el.play()

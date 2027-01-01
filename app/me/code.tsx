@@ -69,8 +69,13 @@ export default function MyCode({ appleWallet, vapid, phone }: { appleWallet: boo
     const pushReady = () => void load()
     window.addEventListener('rinn-push', pushReady)
     void load()
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 3000)
-    const seen = () => { if (document.visibilityState === 'visible') void load() }
+    // أول دقيقتين سريعة لأن الكاشير يمسح الرمز الآن، ثم متباعدة. العودة للصفحة تعيدها سريعة
+    let since = Date.now(), asked = Date.now()
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible' || Date.now() - asked < (Date.now() - since < 120_000 ? 3500 : 29_000)) return
+      asked = Date.now(); void load()
+    }, 4000)
+    const seen = () => { if (document.visibilityState === 'visible') { since = Date.now(); void load() } }
     document.addEventListener('visibilitychange', seen)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen); window.removeEventListener('rinn-push', pushReady); window.removeEventListener('beforeinstallprompt', offer) }
   }, [load])
