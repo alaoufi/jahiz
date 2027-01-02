@@ -29,17 +29,22 @@ test('البطاقة الحية: تتحول إلى جاهز، ولا ترنّ م
   expect(calls).toHaveLength(1)
   expect(calls[0].h['apns-topic']).toBe('me.alaoufi.rinn.Clip.push-type.liveactivity')
   expect(calls[0].h['apns-push-type']).toBe('liveactivity')
-  expect(calls[0].aps).toMatchObject({ event: 'update', 'content-state': { status: 'ready', text: 'طلبك جاهز' }, alert: { sound: 'default' } })
+  expect(calls[0].aps).toMatchObject({ event: 'update', 'content-state': { status: 'ready', text: 'طلبك جاهز' }, alert: { sound: 'rinn.wav' } })
 
   // مع الإذن: الإشعار يرنّ، والبطاقة تتغير بصمت
   await saveApns('dev-ios', { token: 'cd'.repeat(32), clip: true, full: true, sandbox: false })
   await s.act(shop.id, o.id, 'remind'); await syncCustomer(o.id, true)
   expect(calls).toHaveLength(3)
-  expect(calls[1].aps.sound).toBe('default'); expect(calls[2].aps.alert).toBeUndefined()
+  expect(calls[1].aps.sound).toBe('rinn.wav'); expect(calls[2].aps.alert).toBeUndefined()
+
+  // إذن مؤقت فقط: لا يُعتمد عليه، فالبطاقة ترنّ
+  await saveApns('dev-ios', { token: 'cd'.repeat(32), clip: true, sandbox: false })
+  await s.act(shop.id, o.id, 'remind'); await syncCustomer(o.id, true)
+  expect(calls[4].aps.alert).toMatchObject({ sound: 'rinn.wav' })
 
   await s.act(shop.id, o.id, 'pickup'); await syncCustomer(o.id, false)
-  expect(calls[3].aps.event).toBe('end')
-  expect(calls[3].aps['dismissal-date']).toBeGreaterThan(calls[3].aps.timestamp as number)
+  expect(calls[5].aps.event).toBe('end')
+  expect(calls[5].aps['dismissal-date']).toBeGreaterThan(calls[5].aps.timestamp as number)
   expect(await a.getActivity(o.id)).toBeNull()
   expect(a.validActivityToken("x'")).toBe(false)
 })

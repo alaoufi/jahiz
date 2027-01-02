@@ -4,6 +4,8 @@ import { q } from './db'
  *  APPLE_TEAM_ID، وAPNS_KEY_ID، وAPNS_KEY (محتوى ملف .p8 كاملًا) */
 export const APP_ID = 'me.alaoufi.rinn'
 export const CLIP_ID = 'me.alaoufi.rinn.Clip'
+/** رنين عشر ثوانٍ داخل التطبيق والـ App Clip (ios/Sounds) */
+export const RING = 'rinn.wav'
 const env = () => ({ team: process.env.APPLE_TEAM_ID, keyId: process.env.APNS_KEY_ID, key: process.env.APNS_KEY })
 export const apnsConfigured = () => { const e = env(); return !!(e.team && e.keyId && e.key) }
 
@@ -57,7 +59,7 @@ export async function pushApple(deviceId: string, n: { title: string; body: stri
       'apns-topic': r.clip ? CLIP_ID : APP_ID, 'apns-push-type': 'alert', 'apns-collapse-id': n.tag.slice(0, 64),
       // أبل تحتفظ بالإشعار يومًا إن كان الجوال مغلقًا أو بلا إنترنت
       'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600),
-    }, { aps: { alert: { title: n.title, body: n.body }, sound: 'default' }, url: n.url })
+    }, { aps: { alert: { title: n.title, body: n.body }, sound: RING }, url: n.url })
     if (res.gone) await q('delete from settings where key = ?1', [key(deviceId)])
     return res.status
   } catch (e) {

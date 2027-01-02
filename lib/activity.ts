@@ -1,4 +1,4 @@
-import { APP_ID, CLIP_ID, apnsConfigured, sendApns } from './apns'
+import { APP_ID, CLIP_ID, RING, apnsConfigured, sendApns } from './apns'
 import { q } from './db'
 
 /** البطاقة الحية على شاشة قفل الآيفون (Live Activity): رمز لكل طلب، يُحذف عند انتهائه.
@@ -17,7 +17,7 @@ export async function getActivity(orderId: string) {
   return v ? JSON.parse(v) as Reg : null
 }
 
-/** يحدّث البطاقة. alert يُضيء الشاشة ويرنّ، ويُمرَّر فقط إن لم يصل الإشعار العادي حتى لا يتكرر الصوت */
+/** يحدّث البطاقة. alert يُضيء الشاشة ويرنّ، ولا يُمرَّر إن رنّ الإشعار العادي حتى لا يتكرر الصوت */
 export async function pushActivity(orderId: string, s: { status: string; text: string }, alert?: { title: string; body: string }, now = Date.now()) {
   if (!apnsConfigured()) return null
   const r = await getActivity(orderId)
@@ -30,7 +30,7 @@ export async function pushActivity(orderId: string, s: { status: string; text: s
     aps: {
       timestamp: sec, event: end ? 'end' : 'update', 'content-state': { status: s.status, text: s.text },
       ...(end ? { 'dismissal-date': sec + 300 } : {}),
-      ...(alert && !end ? { alert: { ...alert, sound: 'default' } } : {}),
+      ...(alert && !end ? { alert: { ...alert, sound: RING } } : {}),
     },
   })
   if (res.gone || (end && res.status === 200)) await q('delete from settings where key = ?1', [key(orderId)])

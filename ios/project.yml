@@ -24,6 +24,7 @@ targets:
       - Shared
       - Live/OrderAttributes.swift
       - Assets.xcassets
+      - Sounds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn
@@ -59,6 +60,7 @@ targets:
       - Shared
       - Live/OrderAttributes.swift
       - Assets.xcassets
+      - Sounds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Clip

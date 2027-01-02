@@ -163,7 +163,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   }, [o.mine, o.pushed, o.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const title = {
-    preparing: 'قيد التحضير', ready: o.readyText, picked_up: 'تم الاستلام، بالعافية',
+    preparing: 'جاري تحضير طلبك', ready: o.readyText, picked_up: 'تم الاستلام، بالعافية',
     cancelled: 'أُلغي هذا الطلب', expired: 'انتهى هذا الطلب',
   }[o.status]
 
@@ -221,16 +221,15 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   }
 
   return (
-    <main className={`pager ${o.status === 'ready' ? 'ready' : live ? '' : 'done'}`}>
+    <main className={`pager ${o.status === 'ready' ? 'ready' : live ? 'waiting' : 'done'}`}>
       <p className="who">{o.logo && <img className="brand" src={o.logo} alt="" />}{o.shop}</p>
-      <div className="stub-wrap">
-        <div className="stub" aria-live="assertive">
-          <div className="face">
-            <p>رقم طلبك</p>
-            <div className="big" style={{ "--n": Math.max(3, o.number.length) } as React.CSSProperties}>{o.number || '…'}</div>
-          </div>
-          <div className="state"><h1>{title}</h1></div>
+      <div className="call" aria-live="assertive">
+        <p>{live ? 'جهاز النداء الخاص بك' : 'رقم طلبك'}</p>
+        <div className="buzzer">
+          {Array.from({ length: 16 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} aria-hidden />)}
+          <b style={{ '--n': Math.max(2, o.number.length) } as React.CSSProperties}>{o.number || '…'}</b>
         </div>
+        <h1>{title}</h1>
       </div>
       {o.status === 'ready' && <p className="sub">تفضل بالاستلام من الكاونتر</p>}
       {ringing && <button className="btn quiet mute" onClick={() => setRinging(false)}>إيقاف الصوت</button>}

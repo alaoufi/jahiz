@@ -39,5 +39,7 @@ jobs:
         run: |
           cd ios
           APP=$(find ~/Library/Developer/Xcode/DerivedData -name "RinnClip.app" -type d | head -1)
+          test -f "$APP/rinn.wav" || { echo "::error::ring sound missing from App Clip"; exit 1; }
+          test -d "$APP/PlugIns/RinnClipLive.appex" || { echo "::error::Live Activity missing from App Clip"; exit 1; }
           du -sh "$APP" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "::notice::App Clip size: $(du -sh "$APP" | cut -f1)"

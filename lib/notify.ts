@@ -33,7 +33,13 @@ export async function syncCustomer(orderId: string, alert: boolean) {
     let rang = false
     if (alert) {
       const [who] = await q<{ device_id: string }>('select device_id from cards where id = ?1', [order.card_id])
-      if (who) rang = (await (await import('./apns')).pushApple(who.device_id, { title, body, url, tag: orderId })) === 200
+      if (who) {
+        const { getApns, pushApple } = await import('./apns')
+        const reg = await getApns(who.device_id)
+        const sent = await pushApple(who.device_id, { title, body, url, tag: orderId })
+        // الإذن المؤقت للـ App Clip قد يصل صامتًا والجوال مقفل، فلا نعتمد عليه في الرنين
+        rang = sent === 200 && !!reg && (!reg.clip || !!reg.full)
+      }
     }
     // البطاقة الحية على شاشة القفل تتغير مع كل حالة، وترنّ هي إن لم يصل الإشعار
     await (await import('./activity')).pushActivity(orderId, { status: order.status, text: activityText(order) }, alert && !rang ? { title, body } : undefined)

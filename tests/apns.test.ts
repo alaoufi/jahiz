@@ -37,7 +37,7 @@ test('إشعار أبل: توقيع صحيح، وطلب بصوت للجهاز ا
   expect(calls[0].headers['apns-topic']).toBe('me.alaoufi.rinn.Clip')
   expect(calls[0].headers['apns-push-type']).toBe('alert')
   const p = JSON.parse(calls[0].body)
-  expect(p.aps.sound).toBe('default'); expect(p.aps.alert.body).toContain('مطعم'); expect(p.url).toContain('/o/')
+  expect(p.aps.sound).toBe('rinn.wav'); expect(p.aps.alert.body).toContain('مطعم'); expect(p.url).toContain('/o/')
   // التطبيق الكامل على بيئة التجربة
   await a.saveApns('dev-ios', { token: 'cd'.repeat(32), clip: false, sandbox: true })
   await syncCustomer(o.id, true)
