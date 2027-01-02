@@ -32,6 +32,8 @@ final class Model: ObservableObject {
 
     @Published var target: URL = Model.home
     @Published var pushToken: String?
+    /// رفض العميل الإشعارات: الصفحة تدله على الإعدادات
+    @Published var denied = false
     /// إذن كامل بصوت وبلا حد 8 ساعات
     var fullPermission = false
 
@@ -68,7 +70,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     private func register(_ application: UIApplication) {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             let status = settings.authorizationStatus
-            guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+            guard status == .authorized || status == .provisional || status == .ephemeral else {
+                DispatchQueue.main.async { Model.shared.denied = true }
+                return
+            }
             DispatchQueue.main.async {
                 Model.shared.fullPermission = status == .authorized
                 application.registerForRemoteNotifications()
@@ -117,6 +122,8 @@ struct WebScreen: UIViewRepresentable {
         #else
         config.applicationNameForUserAgent = "RinnApp/1.0"
         #endif
+        // صفحة الطلب تخبر التطبيق بالطلب بعد ربطه بالعميل، فتبدأ البطاقة الحية
+        config.userContentController.add(context.coordinator, name: "rinn")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.isOpaque = false
@@ -130,14 +137,25 @@ struct WebScreen: UIViewRepresentable {
 
     func updateUIView(_ web: WKWebView, context: Context) {
         context.coordinator.load(model.target)
-        context.coordinator.deliver(token: model.pushToken)
+        context.coordinator.deliver(token: model.pushToken, denied: model.denied)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         weak var web: WKWebView?
         private var shown: URL?
         private var token: String?
         private var sent: String?
+        private var denied = false
+        #if APPCLIP
+        private let clip = "true"
+        #else
+        private let clip = "false"
+        #endif
+        #if DEBUG
+        private let sandbox = "true"
+        #else
+        private let sandbox = "false"
+        #endif
 
         func load(_ url: URL) {
             guard url != shown else { return }
@@ -145,31 +163,39 @@ struct WebScreen: UIViewRepresentable {
             web?.load(URLRequest(url: url))
         }
 
-        func deliver(token: String?) {
+        func deliver(token: String?, denied: Bool) {
             self.token = token
+            self.denied = denied
             send()
+        }
+
+        /// الطلب صار مربوطًا بهذا الجوال: الآن فقط يقبل الخادم رمز الإشعارات، فيُرسل من جديد
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == Model.host,
+                  let order = OrderMessage(message.body) else { return }
+            sent = nil
+            send()
+            OrderLive.show(order) { [weak self] token in
+                guard let self, let web = self.web, web.url?.host == Model.host else { return }
+                web.evaluateJavaScript("""
+                fetch('/api/o/\(order.token)/activity', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ token: '\(token)', clip: \(self.clip), sandbox: \(self.sandbox) }) }); 0
+                """, completionHandler: nil)
+            }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { sent = nil; send() }
 
         /// يُرسل من داخل الصفحة نفسها، فيذهب معه ملف تعريف الجوال الذي يحدد العميل
         private func send() {
-            guard let token, token != sent, let web, web.url?.host == Model.host, !web.isLoading else { return }
+            guard let web, web.url?.host == Model.host, !web.isLoading else { return }
+            if denied { web.evaluateJavaScript("window.dispatchEvent(new Event('rinn-denied')); 0", completionHandler: nil) }
+            guard let token, token != sent else { return }
             sent = token
-            #if APPCLIP
-            let clip = "true"
-            #else
-            let clip = "false"
-            #endif
-            #if DEBUG
-            let sandbox = "true"
-            #else
-            let sandbox = "false"
-            #endif
             let js = """
             fetch('/api/me/apns', { method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ token: '\(token)', clip: \(clip), full: \(Model.shared.fullPermission), sandbox: \(sandbox) }) })
-              .then(function () { window.dispatchEvent(new Event('rinn-push')) })
+              .then(function (r) { if (r.ok) window.dispatchEvent(new Event('rinn-push')) }); 0
             """
             web.evaluateJavaScript(js, completionHandler: nil)
         }

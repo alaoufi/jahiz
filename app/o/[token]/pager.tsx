@@ -29,6 +29,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const [waiting, setWaiting] = useState<'no' | 'on' | 'cut'>('no')
   const [safari, setSafari] = useState(false)
   const keeper = useRef<Keeper | null>(null)
+  /** داخل تطبيق الآيفون أو الـ App Clip: الإشعار من أبل مباشرة، فلا أزرار ولا خطوات متصفح */
+  const [native, setNative] = useState<'no' | 'ask' | 'on' | 'denied'>('no')
   const poll = useCallback(() => api<CustomerView>(`/api/o/${token}`)
     .then((v) => { setO(v); setOffline(false) }, () => setOffline(true)), [token])
   const waitBySound = async () => {
@@ -92,12 +94,27 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     setApple(ios)
     // سفاري على آيفون يوفر التنبيهات فقط بعد إضافة الصفحة إلى الشاشة الرئيسية
     setSafari(iosSafari())
-    setInstallable(ios && !('PushManager' in window))
+    const app = /RinnApp/.test(navigator.userAgent)
+    setInstallable(ios && !app && !('PushManager' in window))
+    if (app) setNative((v) => (v === 'no' ? 'ask' : v))
     // مرة واحدة فقط: طلبان متزامنان يُظهران الجوال نفسه كأنه ليس صاحب الطلب
     if (claimed.current) return
     claimed.current = true
     api<CustomerView>(`/api/o/${token}/claim`, {}).then(setO, () => setOffline(true))
   }, [token])
+
+  useEffect(() => {
+    const on = () => setNative('on'), denied = () => setNative('denied')
+    window.addEventListener('rinn-push', on); window.addEventListener('rinn-denied', denied)
+    return () => { window.removeEventListener('rinn-push', on); window.removeEventListener('rinn-denied', denied) }
+  }, [])
+  // بعد ربط الطلب بهذا الجوال يعرف التطبيق الطلب، فتظهر بطاقته على شاشة القفل
+  useEffect(() => {
+    if (!o.mine) return
+    const text = o.status === 'preparing' ? 'قيد التحضير' : o.status === 'ready' ? o.readyText : o.status === 'picked_up' ? 'تم الاستلام' : 'انتهى الطلب'
+    ;(window as unknown as { webkit?: { messageHandlers?: { rinn?: { postMessage: (m: unknown) => void } } } })
+      .webkit?.messageHandlers?.rinn?.postMessage({ token, number: o.number, shop: o.shop, status: o.status, text })
+  }, [o.mine, o.status, o.number, o.shop, o.readyText, token])
 
   useEffect(() => {
     if (!o.install) return
@@ -242,11 +259,15 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
         {safari && o.status === 'preparing' && waiting === 'on' && (
           <p role="status"><b>ننتظر طلبك ✓</b> أقفل الجوال وسيرنّ عند الجاهزية. ارفع الصوت، ولا تغلق سفاري نهائيًا، ولا تشغّل صوتًا من تطبيق آخر.</p>
         )}
+        {native !== 'no' && o.status === 'preparing' && o.mine && (native === 'on'
+          ? <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>
+          : native === 'ask' ? <p className="big-note" role="status">اضغط <b>«السماح»</b></p>
+            : <p role="status">الإشعارات مرفوضة. فعّلها من إعدادات الآيفون ثم «رِنّ»، أو أبقِ هذه الصفحة مفتوحة.</p>)}
         {!safari && o.status === 'preparing' && armed && !o.pushed && <p className="big-note" role="status">اضغط <b>«سماح»</b></p>}
-        {!safari && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
+        {!safari && native === 'no' && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
         {o.status === 'preparing' && note && <p role="status">{note}</p>}
         {o.status === 'preparing' && o.pushed && !note && <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>}
-        {o.mine && live && !o.known && (o.pushed || waiting === 'on') && (
+        {o.mine && live && !o.known && (o.pushed || waiting === 'on' || native === 'on') && (
           <form className="once" onSubmit={async (e) => {
             e.preventDefault()
             try { await api('/api/me', { phone: mobile }); setO((v) => ({ ...v, known: true })); setMobileNote('') }

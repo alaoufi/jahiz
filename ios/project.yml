@@ -22,6 +22,7 @@ targets:
     platform: iOS
     sources:
       - Shared
+      - Live/OrderAttributes.swift
       - Assets.xcassets
     settings:
       base:
@@ -31,6 +32,9 @@ targets:
       properties:
         CFBundleDisplayName: رِنّ
         CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSupportsLiveActivities: true
         RinnHost: $(RINN_HOST)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -46,11 +50,14 @@ targets:
     dependencies:
       - target: RinnClip
         embed: true
+      - target: RinnLive
+        embed: true
   RinnClip:
     type: application.on-demand-install-capable
     platform: iOS
     sources:
       - Shared
+      - Live/OrderAttributes.swift
       - Assets.xcassets
     settings:
       base:
@@ -61,6 +68,9 @@ targets:
       properties:
         CFBundleDisplayName: رِنّ
         CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSupportsLiveActivities: true
         RinnHost: $(RINN_HOST)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -78,3 +88,45 @@ targets:
           - $(AppIdentifierPrefix)me.alaoufi.rinn
         com.apple.developer.associated-domains:
           - appclips:jahiz.jahiz-app.workers.dev
+    dependencies:
+      - target: RinnClipLive
+        embed: true
+  # البطاقة الحية على شاشة القفل. أبل تطلب إضافة مستقلة لكل من التطبيق والـ App Clip
+  RinnLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Live
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Live
+    info:
+      path: Generated/RinnLive-Info.plist
+      properties:
+        CFBundleDisplayName: رِنّ
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  RinnClipLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Live
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Clip.Live
+    info:
+      path: Generated/RinnClipLive-Info.plist
+      properties:
+        CFBundleDisplayName: رِنّ
+        CFBundleDevelopmentRegion: ar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/ClipLive.entitlements
+      properties:
+        com.apple.developer.on-demand-install-capable: true

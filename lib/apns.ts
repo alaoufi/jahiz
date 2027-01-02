@@ -35,27 +35,30 @@ export async function apnsJwt(now = Date.now()) {
   return cached.jwt
 }
 
+/** طلب واحد إلى أبل. gone: الرمز لم يعد صالحًا فلا فائدة من حفظه */
+export async function sendApns(token: string, sandbox: boolean, headers: Record<string, string>, payload: unknown) {
+  const res = await fetch(`https://${sandbox ? 'api.sandbox.push.apple.com' : 'api.push.apple.com'}/3/device/${token}`, {
+    method: 'POST', signal: AbortSignal.timeout(8000),
+    headers: { authorization: `bearer ${await apnsJwt()}`, 'apns-priority': '10', ...headers },
+    body: JSON.stringify(payload),
+  })
+  const why = res.ok ? '' : await res.text().catch(() => '')
+  if (!res.ok) console.error('apns failed', headers['apns-push-type'], res.status, why)
+  return { status: res.status, gone: res.status === 410 || (res.status === 400 && why.includes('BadDeviceToken')) }
+}
+
 /** يرسل إشعارًا بصوت لجهاز العميل. يرجع رمز أبل (200 نجاح) أو نص الخطأ */
 export async function pushApple(deviceId: string, n: { title: string; body: string; url: string; tag: string }): Promise<number | string | null> {
   if (!apnsConfigured()) return null
   const r = await getApns(deviceId)
   if (!r || !apnsLive(r)) return null
   try {
-    const res = await fetch(`https://${r.sandbox ? 'api.sandbox.push.apple.com' : 'api.push.apple.com'}/3/device/${r.token}`, {
-      method: 'POST', signal: AbortSignal.timeout(8000),
-      headers: {
-        authorization: `bearer ${await apnsJwt()}`, 'apns-topic': r.clip ? CLIP_ID : APP_ID,
-        'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': n.tag.slice(0, 64),
-        // أبل تحتفظ بالإشعار يومًا إن كان الجوال مغلقًا أو بلا إنترنت
-        'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600),
-      },
-      body: JSON.stringify({ aps: { alert: { title: n.title, body: n.body }, sound: 'default' }, url: n.url }),
-    })
-    // 410: الجهاز ألغى التسجيل. 400 برمز خاطئ: لا فائدة من بقائه
-    if (res.status === 410 || (res.status === 400 && (await res.clone().text()).includes('BadDeviceToken'))) {
-      await q('delete from settings where key = ?1', [key(deviceId)])
-    }
-    if (!res.ok) console.error('apns failed', res.status, await res.text().catch(() => ''))
+    const res = await sendApns(r.token, r.sandbox, {
+      'apns-topic': r.clip ? CLIP_ID : APP_ID, 'apns-push-type': 'alert', 'apns-collapse-id': n.tag.slice(0, 64),
+      // أبل تحتفظ بالإشعار يومًا إن كان الجوال مغلقًا أو بلا إنترنت
+      'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600),
+    }, { aps: { alert: { title: n.title, body: n.body }, sound: 'default' }, url: n.url })
+    if (res.gone) await q('delete from settings where key = ?1', [key(deviceId)])
     return res.status
   } catch (e) {
     console.error('apns error', (e as Error).message)

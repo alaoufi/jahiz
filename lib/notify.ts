@@ -1,7 +1,7 @@
 import { q } from './db'
 import { saveDelivery } from './delivery'
 import { appUrl, googleEnabled } from './env'
-import { statusText, thanksText } from './message'
+import { activityText, statusText, thanksText } from './message'
 import { getOrderById } from './store'
 import { pushWeb } from './webpush'
 
@@ -30,9 +30,13 @@ export async function syncCustomer(orderId: string, alert: boolean) {
   }
   // تطبيق الآيفون أو الـ App Clip: إشعار بصوت والجوال مقفل
   const apple = async () => {
-    if (!alert) return
-    const [who] = await q<{ device_id: string }>('select device_id from cards where id = ?1', [order.card_id])
-    if (who) await (await import('./apns')).pushApple(who.device_id, { title, body, url, tag: orderId })
+    let rang = false
+    if (alert) {
+      const [who] = await q<{ device_id: string }>('select device_id from cards where id = ?1', [order.card_id])
+      if (who) rang = (await (await import('./apns')).pushApple(who.device_id, { title, body, url, tag: orderId })) === 200
+    }
+    // البطاقة الحية على شاشة القفل تتغير مع كل حالة، وترنّ هي إن لم يصل الإشعار
+    await (await import('./activity')).pushActivity(orderId, { status: order.status, text: activityText(order) }, alert && !rang ? { title, body } : undefined)
   }
   // بطاقة العميل الثابتة في محفظة أبل: تتحدث مع كل تغيير، وتغيّر سطر الطلب يُظهر الإشعار
   const appleMe = async () => {

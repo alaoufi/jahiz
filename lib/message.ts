@@ -17,3 +17,7 @@ export function statusText(o: Pick<CustomerOrder, 'label' | 'status' | 'remind_c
 
 /** رسالة اكتمال الطلب: يكتبها المحل، والافتراضية شكر باسمه */
 export const thanksText = (o: { thanks?: string | null; shop_name: string }) => o.thanks ?? `نشكر لكم اختياركم ${o.shop_name}`
+
+/** نص البطاقة الحية على شاشة القفل: الرقم ظاهر بجانبه فلا يتكرر */
+export const activityText = (o: { status: CustomerOrder['status']; ready_text?: string | null }) =>
+  o.status === 'preparing' ? 'قيد التحضير' : o.status === 'ready' ? readyText(o) : o.status === 'picked_up' ? 'تم الاستلام' : 'انتهى الطلب'
