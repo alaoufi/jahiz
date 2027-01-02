@@ -28,6 +28,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Generated/App-Info.plist
       properties:
@@ -45,6 +46,8 @@ targets:
       path: Generated/App.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.associated-appclip-app-identifiers:
+          - $(AppIdentifierPrefix)me.alaoufi.rinn.Clip
         com.apple.developer.associated-domains:
           - appclips:jahiz.jahiz-app.workers.dev
           - applinks:jahiz.jahiz-app.workers.dev
@@ -64,10 +67,12 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Clip
+        TARGETED_DEVICE_FAMILY: "1"
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APPCLIP
     info:
       path: Generated/Clip-Info.plist
       properties:
+        CFBundlePackageType: APPL
         CFBundleDisplayName: رِنّ
         CFBundleDevelopmentRegion: ar
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -76,7 +81,6 @@ targets:
         RinnHost: $(RINN_HOST)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: false
         NSAppClip:
           # احتياط لمن رفض الإذن الكامل: إشعارات 8 ساعات من كل فتح، وقد تكون صامتة
@@ -86,6 +90,7 @@ targets:
       path: Generated/Clip.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.on-demand-install-capable: true
         com.apple.developer.parent-application-identifiers:
           - $(AppIdentifierPrefix)me.alaoufi.rinn
         com.apple.developer.associated-domains:
@@ -102,6 +107,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Live
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Generated/RinnLive-Info.plist
       properties:
@@ -119,6 +125,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.alaoufi.rinn.Clip.Live
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Generated/RinnClipLive-Info.plist
       properties:
