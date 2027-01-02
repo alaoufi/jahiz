@@ -1,6 +1,6 @@
 import { body, fail, sessionShop } from '@/lib/http'
 import { cleanInvoice, createOrder, DuplicateInvoice, getShop, invoiceLive, listBoard } from '@/lib/store'
-import { nextInvoice, seqOn } from '@/lib/numbering'
+import { nextInvoice, seqOn, suggestInvoice } from '@/lib/numbering'
 import { renewText, subOf, subsConfig } from '@/lib/subs'
 
 async function shop() {
@@ -10,7 +10,8 @@ async function shop() {
 
 export async function GET() {
   const s = await shop()
-  return s ? Response.json({ orders: await listBoard(s) }) : fail(401, 'سجّل الدخول من جديد.')
+  if (!s) return fail(401, 'سجّل الدخول من جديد.')
+  return Response.json({ orders: await listBoard(s), next: (await seqOn(s.id)) ? await suggestInvoice(s.id) : '' })
 }
 
 export async function POST(req: Request) {

@@ -5,10 +5,12 @@ import { customerView } from '@/lib/customer'
 import { cookieOptions, deviceId, fail } from '@/lib/http'
 import { syncCustomer } from '@/lib/notify'
 import { claim, getOrder } from '@/lib/store'
+import { useTicket } from '@/lib/ticket'
 
 export async function POST(_: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  const order = await getOrder(token)
+  // رمز شاشة العميل يصير طلبًا عند أول فتح
+  const order = (await getOrder(token)) ?? ((await useTicket(token)) ? await getOrder(token) : null)
   if (!order) return fail(404, 'الطلب غير موجود.')
   if (!order.card_id && (order.status === 'preparing' || order.status === 'ready')) {
     const device = (await deviceId()) ?? newToken()

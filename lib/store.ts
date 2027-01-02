@@ -117,7 +117,7 @@ export async function invoiceLive(shopId: string, invoice: string) {
 
 /** رقم جديد: العدّاد والطلب في عملية واحدة، فلا يتكرر الرقم حتى لو ضغط كاشيران معًا.
  *  الرقم الآلي يُحفظ دائمًا، ورقم الفاتورة (إن وُجد) هو ما يظهر للمحل والعميل. */
-export async function createOrder(shop: Shop, at = Date.now(), invoice: string | null = null) {
+export async function createOrder(shop: Shop, at = Date.now(), invoice: string | null = null, token = newToken()) {
   const day = businessDay(shop, at)
   const [, rows] = await batch([
     [`insert into counters (shop_id, business_day, last_number) values (?1, ?2, 1)
@@ -127,7 +127,7 @@ export async function createOrder(shop: Shop, at = Date.now(), invoice: string |
       where shop_id = ?1 and business_day = ?2
         and (?6 is null or not exists (select 1 from orders where shop_id = ?1 and invoice = ?6 and status in ('preparing', 'ready')))
       returning id, number, coalesce(invoice, number) as label, token, business_day`,
-    [shop.id, day, crypto.randomUUID(), newToken(), at, invoice]],
+    [shop.id, day, crypto.randomUUID(), token, at, invoice]],
   ])
   const o = rows[0] as { id: string; number: number; label: string | number; token: string; business_day: string } | undefined
   if (!o) throw new DuplicateInvoice()

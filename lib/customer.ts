@@ -2,7 +2,7 @@ import { cardKey } from './auth'
 import { readyText, thanksText } from './message'
 import { q } from './db'
 import { deviceId } from './http'
-import { type CustomerOrder, cardForDevice, getCustomer, getOrder, getRating, liveStamps } from './store'
+import { type CustomerOrder, type Shop, cardForDevice, getCustomer, getOrder, getRating, liveStamps } from './store'
 
 /** يرجع بطاقة هذا الجوال فقط إذا كان هو صاحب الطلب */
 export async function ownCard(order: CustomerOrder) {
@@ -33,4 +33,10 @@ export async function customerView(order: CustomerOrder) {
     rated: rating?.stars ?? null,
   }
 }
+/** عرض مؤقت لحظة المسح، قبل أن يأخذ العميل رقمه */
+export const ticketView = (s: Shop): CustomerView => ({
+  number: '', status: 'preparing', reminds: 0, shop: s.name, goal: s.stamp_goal, logo: s.has_logo ? `/api/logo/${s.org}` : null,
+  mine: false, stamps: null, reward: s.reward ?? 'طلب مجاني', days: s.loyalty_days, readyText: readyText({}), thanks: thanksText({ shop_name: s.name }),
+  pushed: false, known: false, install: null, rated: null,
+})
 export type CustomerView = Awaited<ReturnType<typeof customerView>>

@@ -31,8 +31,10 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const keeper = useRef<Keeper | null>(null)
   /** داخل تطبيق الآيفون أو الـ App Clip: الإشعار من أبل مباشرة، فلا أزرار ولا خطوات متصفح */
   const [native, setNative] = useState<'no' | 'ask' | 'on' | 'denied'>('no')
-  const poll = useCallback(() => api<CustomerView>(`/api/o/${token}`)
-    .then((v) => { setO(v); setOffline(false) }, () => setOffline(true)), [token])
+  // بلا رقم بعد: الرمز من شاشة العميل ولم يكتمل أخذه (انقطع الاتصال)، فنعيد الأخذ لا السؤال
+  const taken = useRef(!!initial.number)
+  const poll = useCallback(() => (taken.current ? api<CustomerView>(`/api/o/${token}`) : api<CustomerView>(`/api/o/${token}/claim`, {}))
+    .then((v) => { taken.current = true; setO(v); setOffline(false) }, () => setOffline(true)), [token])
   const waitBySound = async () => {
     keeper.current ??= createKeeper({ tick: () => void poll(), stopped: () => setWaiting('cut'), mute: () => setRinging(false) })
     keeper.current.label(`طلب ${o.number}: قيد التحضير`, o.shop)
@@ -100,7 +102,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
     // مرة واحدة فقط: طلبان متزامنان يُظهران الجوال نفسه كأنه ليس صاحب الطلب
     if (claimed.current) return
     claimed.current = true
-    api<CustomerView>(`/api/o/${token}/claim`, {}).then(setO, () => setOffline(true))
+    api<CustomerView>(`/api/o/${token}/claim`, {}).then((v) => { taken.current = true; setO(v) }, () => setOffline(true))
   }, [token])
 
   useEffect(() => {
@@ -236,7 +238,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
         <div className="stub" aria-live="assertive">
           <div className="face">
             <p>رقم طلبك</p>
-            <div className="big" style={{ "--n": Math.max(3, o.number.length) } as React.CSSProperties}>{o.number}</div>
+            <div className="big" style={{ "--n": Math.max(3, o.number.length) } as React.CSSProperties}>{o.number || '…'}</div>
           </div>
           <div className="state"><h1>{title}</h1></div>
         </div>
@@ -264,7 +266,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
           : native === 'ask' ? <p className="big-note" role="status">اضغط <b>«السماح»</b></p>
             : <p role="status">الإشعارات مرفوضة. فعّلها من إعدادات الآيفون ثم «رِنّ»، أو أبقِ هذه الصفحة مفتوحة.</p>)}
         {!safari && o.status === 'preparing' && armed && !o.pushed && <p className="big-note" role="status">اضغط <b>«سماح»</b></p>}
-        {!safari && native === 'no' && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
+        {!safari && native === 'no' && o.mine && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
         {o.status === 'preparing' && note && <p role="status">{note}</p>}
         {o.status === 'preparing' && o.pushed && !note && <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>}
         {o.mine && live && !o.known && (o.pushed || waiting === 'on' || native === 'on') && (
@@ -298,7 +300,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
           <p className="hint">{o.stamps >= o.goal ? `اكتملت أختامك 🎉 مكافأتك: ${o.reward}، اطلبها من الكاشير.`
             : `أختامك ${o.stamps} من ${o.goal}، والمكافأة: ${o.reward}${o.days ? ` (خلال ${o.days} يومًا)` : ''}.`}</p>
         </>}
-        {live && !o.mine && <p className="hint">هذه الصفحة لمتابعة الحالة. الأختام لصاحب الطلب الذي مسح الرمز أولًا.</p>}
+        {live && !o.mine && o.number && <p className="hint">هذا الطلب مربوط بجوال آخر. إن كنت عند الكاشير فامسح الرمز الظاهر الآن على الشاشة.</p>}
       </div>
       {o.mine && <a className="mycode" href="/me">رمزي الثابت لكل المحلات</a>}
       <footer className="by">

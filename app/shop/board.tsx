@@ -18,10 +18,12 @@ type Props = {
   initial: BoardOrder[]
   /** الرقم التالي المقترح عند تفعيل التسلسل الآلي، وإلا فارغ */
   next: string
+  /** الترقيم تلقائي: قد تأتي طلبات من مسح العميل لشاشته، فلا يتباعد السؤال */
+  auto: boolean
   /** الاشتراكات مفعّلة؟ والتنبيه يظهر قبل الانتهاء بأسبوع، ومع stop تتوقف إضافة الطلبات */
   subs: boolean; notice: { stop: boolean; text: string } | null
 }
-export default function Board({ shop, initial, next, subs, notice }: Props) {
+export default function Board({ shop, initial, next, auto, subs, notice }: Props) {
   const [orders, setOrders] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,12 +34,35 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
   useEffect(() => { void QRCode.toString(`${location.origin}/me`, { type: 'svg', margin: 1, color: { dark: '#16302b' } }).then(setRegSvg) }, [])
   const [sending, setSending] = useState<ReadonlySet<string>>(new Set())
   const goal = shop.goal
+  /** آخر رقم مقترح: يتقدم حين يأخذه عميل من الشاشة، ما لم يكن الكاشير كتب غيره */
+  const hint = useRef(next)
+  /** الطلبات المعروفة: طلب جديد لم ينشئه هذا الجهاز يُسمع له صوت قصير */
+  const known = useRef(new Set(initial.map((o) => o.id)))
+  const bell = useRef<AudioContext | null>(null)
+  useEffect(() => {
+    const unlock = () => { bell.current ??= new AudioContext(); void bell.current.resume() }
+    addEventListener('pointerdown', unlock, { once: true })
+    return () => removeEventListener('pointerdown', unlock)
+  }, [])
+  const show = useCallback((r: { orders: BoardOrder[]; next: string }, mine?: string) => {
+    if (r.orders.some((o) => !known.current.has(o.id) && o.id !== mine) && bell.current) {
+      const c = bell.current, t = c.currentTime, g = c.createGain(), s = c.createOscillator()
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5)
+      s.frequency.setValueAtTime(880, t); s.frequency.setValueAtTime(1320, t + 0.15)
+      s.connect(g).connect(c.destination); s.start(t); s.stop(t + 0.5)
+    }
+    known.current = new Set(r.orders.map((o) => o.id))
+    setOrders(r.orders)
+    const was = hint.current
+    hint.current = r.next
+    setInvoice((v) => (v === was ? r.next : v))
+  }, [])
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
 
   const run = useCallback(async (job: () => Promise<unknown>) => {
     try {
-      await job()
-      setOrders((await api<{ orders: BoardOrder[] }>('/api/shop/orders')).orders)
+      const made = await job()
+      show(await api<{ orders: BoardOrder[]; next: string }>('/api/shop/orders'), typeof made === 'string' ? made : undefined)
       setError('')
       return true
     } catch (e) {
@@ -45,7 +70,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
       setError((e as Error).message)
       return false
     }
-  }, [])
+  }, [show])
   const busyBoard = orders.length > 0
   const act = useCallback((id: string, data: object, keepalive = false) =>
     api(`/api/shop/orders/${id}`, data, keepalive), [])
@@ -53,7 +78,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
   useEffect(() => {
     const refresh = () => { if (!document.hidden) void run(async () => {}) }
     // كل شيء يفعله الكاشير يحدّث الشاشة فورًا. السؤال الدوري لما يأتي من العميل أو من جهاز آخر
-    const poll = setInterval(refresh, busyBoard ? 8000 : 30000)
+    const poll = setInterval(refresh, busyBoard || auto ? 8000 : 30000)
     // إذا أُغلقت الشاشة أثناء مهلة التراجع، نرسل التنبيه فورًا بدل أن يضيع
     const flush = () => {
       for (const [id, t] of timers.current) { clearTimeout(t); void act(id, { action: 'ready' }, true).catch(() => {}) }
@@ -68,7 +93,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
       removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [run, act, busyBoard])
+  }, [run, act, busyBoard, auto])
 
   const stopSending = (id: string) => {
     clearTimeout(timers.current.get(id))
@@ -90,7 +115,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
     setBusy(true)
     let id = ''
     let after = ''
-    if (await run(async () => { const r = await api<{ order: { id: string }; next: string }>('/api/shop/orders', { invoice }); id = r.order.id; after = r.next })) { setSheet(id); setInvoice(after) }
+    if (await run(async () => { const r = await api<{ order: { id: string }; next: string }>('/api/shop/orders', { invoice }); id = r.order.id; after = r.next; return id })) { setSheet(id); hint.current = after; setInvoice(after) }
     setBusy(false)
   }
 
@@ -120,6 +145,7 @@ export default function Board({ shop, initial, next, subs, notice }: Props) {
           طلب جديد
         </button>
       </form>
+      <a className="reg-btn" href="/shop/screen"><Icon name="list" />شاشة العميل</a>
       {live > 4 && <button className="reg-btn" onClick={() => setReg(true)}><Icon name="card" />رمز التسجيل</button>}
       <div className={`lanes ${density}`}>
         <details className="fold lane tint-amber" open>
