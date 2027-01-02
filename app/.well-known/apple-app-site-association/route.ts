@@ -1,5 +1,6 @@
 import { APP_ID, CLIP_ID } from '@/lib/apns'
 
+export const dynamic = 'force-dynamic'
 /** ملف ربط الموقع بتطبيق الآيفون وبالـ App Clip: أبل تقرؤه لتفتح الرمز الممسوح في التطبيق.
  *  لا يُنشر قبل إضافة APPLE_TEAM_ID */
 export function GET() {

@@ -2,8 +2,9 @@ import { q } from './db'
 
 /** إشعارات أبل لتطبيق رِنّ وللـ App Clip. الأسرار في Cloudflare فقط:
  *  APPLE_TEAM_ID، وAPNS_KEY_ID، وAPNS_KEY (محتوى ملف .p8 كاملًا) */
-export const APP_ID = 'me.alaoufi.rinn'
-export const CLIP_ID = 'me.alaoufi.rinn.Clip'
+/** معرّف التطبيق. نسخة التجربة لها معرّف مستقل يوضع في APPLE_BUNDLE، فلا يُحجز المعرّف الأصلي لحساب آخر */
+export const APP_ID = process.env.APPLE_BUNDLE || 'me.alaoufi.rinn'
+export const CLIP_ID = `${APP_ID}.Clip`
 /** رنين عشر ثوانٍ داخل التطبيق والـ App Clip (ios/Sounds) */
 export const RING = 'rinn.wav'
 const env = () => ({ team: process.env.APPLE_TEAM_ID, keyId: process.env.APNS_KEY_ID, key: process.env.APNS_KEY })
