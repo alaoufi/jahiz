@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CustomerView } from '@/lib/customer'
 import { ApiError, api, iosSafari, subscribePush } from '../../client'
-import { type Keeper, createKeeper } from '../../keeper'
 
 const key = (b64: string) =>
   Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
@@ -25,21 +24,15 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
   const heard = useRef(initial.status === 'ready' ? initial.reminds : -1)
   const [installable, setInstallable] = useState(false)
   const live = o.status === 'preparing' || o.status === 'ready'
-  /** الآيفون في سفاري: انتظار بالصوت يبقي الصفحة حية والشاشة مقفلة */
-  const [waiting, setWaiting] = useState<'no' | 'on' | 'cut'>('no')
+  /** الآيفون في سفاري: أول لمسة تسمح بالرنّة والصفحة مفتوحة. التنبيه والجوال مقفل من الـ App Clip فقط */
+  const [sound, setSound] = useState(false)
   const [safari, setSafari] = useState(false)
-  const keeper = useRef<Keeper | null>(null)
   /** داخل تطبيق الآيفون أو الـ App Clip: الإشعار من أبل مباشرة، فلا أزرار ولا خطوات متصفح */
   const [native, setNative] = useState<'no' | 'ask' | 'on' | 'denied'>('no')
   // بلا رقم بعد: الرمز من شاشة العميل ولم يكتمل أخذه (انقطع الاتصال)، فنعيد الأخذ لا السؤال
   const taken = useRef(!!initial.number)
   const poll = useCallback(() => (taken.current ? api<CustomerView>(`/api/o/${token}`) : api<CustomerView>(`/api/o/${token}/claim`, {}))
     .then((v) => { taken.current = true; setO(v); setOffline(false) }, () => setOffline(true)), [token])
-  const waitBySound = async () => {
-    keeper.current ??= createKeeper({ tick: () => void poll(), stopped: () => setWaiting('cut'), mute: () => setRinging(false) })
-    keeper.current.label(`طلب ${o.number}: قيد التحضير`, o.shop)
-    try { await keeper.current.wait(); setWaiting('on') } catch { setWaiting('cut') }
-  }
 
   /** أعلى رنّة يسمح بها المتصفح: نغمات حادة في النطاق الذي تُبرزه سماعة الجوال (2–3 كيلوهرتز)،
    *  كل نغمة بموجتين مربعتين، عبر ضاغط يرفع الصوت لأقصاه دون تشويش، مع اهتزاز طويل */
@@ -69,27 +62,23 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
 
   // المتصفح لا يسمح بالصوت قبل أول لمسة: أي لمسة للصفحة تجهّز الصوت، لا زر «نبّهني» وحده
   useEffect(() => {
-    const unlock = () => { audio.current ??= new AudioContext(); void audio.current.resume() }
-    window.addEventListener('pointerdown', unlock, { once: true })
-    return () => window.removeEventListener('pointerdown', unlock)
+    // الآيفون يقبل الصوت عند رفع الإصبع لا عند وضعه. «مفعّل» تظهر فقط إذا اشتغل الصوت فعلًا
+    const unlock = () => {
+      audio.current ??= new AudioContext()
+      void audio.current.resume().then(() => { if (audio.current?.state === 'running') setSound(true) })
+    }
+    window.addEventListener('pointerup', unlock)
+    return () => window.removeEventListener('pointerup', unlock)
   }, [])
 
   /** يكرر الرنّة بلا فواصل تقريبًا حتى يوقفها العميل أو يستلم، وبحد أقصى دقيقتان */
   useEffect(() => {
     if (!ringing) return
-    if (keeper.current) {
-      const k = keeper.current
-      k.label(`${o.readyText} ✅ طلب ${o.number}`, o.shop)
-      void k.ring().then(() => setWaiting('on'), () => setWaiting('cut'))
-      const stop = setTimeout(() => setRinging(false), 120_000)
-      return () => { clearTimeout(stop); k.hush() }
-    }
     chime()
     const t = setInterval(chime, 2100)
     const stop = setTimeout(() => setRinging(false), 120_000)
     return () => { clearInterval(t); clearTimeout(stop); navigator.vibrate?.(0) }
-  }, [ringing, chime]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!live) { keeper.current?.end(); keeper.current = null; setWaiting('no') } }, [live])
+  }, [ringing, chime])
 
   useEffect(() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -129,8 +118,8 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
 
   useEffect(() => {
     if (!live) return
-    // من فعّل التنبيه يوقظه الإشعار نفسه، فيكفي سؤال متباعد. وغيره يسأل كل 5 ثوانٍ وصفحته ظاهرة أو تنتظر بالصوت
-    const t = setInterval(() => { if (!document.hidden || keeper.current) void poll() }, o.pushed ? 30000 : 5000)
+    // من فعّل التنبيه يوقظه الإشعار نفسه، فيكفي سؤال متباعد. وغيره يسأل كل 5 ثوانٍ وصفحته ظاهرة
+    const t = setInterval(() => { if (!document.hidden) void poll() }, o.pushed ? 30000 : 5000)
     const seen = () => { if (!document.hidden) void poll() }
     document.addEventListener('visibilitychange', seen)
     // الإشعار يوقظ الصفحة فورًا بدل انتظار التحديث الدوري
@@ -254,13 +243,9 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
       )}
       <div className="panel">
         {offline && live && <p role="alert"><b>انقطع الاتصال، نحاول من جديد.</b></p>}
-        {safari && o.status === 'preparing' && waiting !== 'on' && <>
-          {waiting === 'cut' && <p className="warn">توقف الانتظار (مكالمة أو صوت من تطبيق آخر). اضغط لتكمل.</p>}
-          <button className="btn go" onClick={waitBySound}>نبّهني والجوال مقفل</button>
-        </>}
-        {safari && o.status === 'preparing' && waiting === 'on' && (
-          <p role="status"><b>ننتظر طلبك ✓</b> أقفل الجوال وسيرنّ عند الجاهزية. ارفع الصوت، ولا تغلق سفاري نهائيًا، ولا تشغّل صوتًا من تطبيق آخر.</p>
-        )}
+        {safari && o.status === 'preparing' && o.mine && (sound
+          ? <p className="big-note ok" role="status"><b>الصوت مفعّل ✓</b> أبقِ هذه الصفحة مفتوحة، ويرنّ جوالك عند جاهزية طلبك.</p>
+          : <button className="btn go">فعّل الصوت</button>)}
         {native !== 'no' && o.status === 'preparing' && o.mine && (native === 'on'
           ? <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>
           : native === 'ask' ? <p className="big-note" role="status">اضغط <b>«السماح»</b></p>
@@ -269,7 +254,7 @@ export default function Pager({ token, initial, google, appleWallet, vapid, phon
         {!safari && native === 'no' && o.mine && o.status === 'preparing' && !armed && !o.pushed && <button className="btn go" onClick={arm}>نبّهني عند الجاهزية</button>}
         {o.status === 'preparing' && note && <p role="status">{note}</p>}
         {o.status === 'preparing' && o.pushed && !note && <p className="big-note ok" role="status"><b>تم ✓</b> أغلق كل شيء، وننبّهك عند جاهزية طلبك.</p>}
-        {o.mine && live && !o.known && (o.pushed || waiting === 'on' || native === 'on') && (
+        {o.mine && live && !o.known && (o.pushed || sound || native === 'on') && (
           <form className="once" onSubmit={async (e) => {
             e.preventDefault()
             try { await api('/api/me', { phone: mobile }); setO((v) => ({ ...v, known: true })); setMobileNote('') }
